@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOBO: Pelea Callejera (Edición Flash 2010)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="flash-shell">
+    <header id="flash-topbar">
+      <div class="brand-badge">
+        <span class="dot"></span>
+        <span>FLASH ARCADE 2010</span>
+      </div>
+      <div class="title-strip">HOBO: PELEA CALLEJERA</div>
+      <div class="topbar-actions">
+        <button id="btn-scheme" class="mini-btn" title="Cambiar esquema de teclas">🎮 Flechas+A/S</button>
+        <button id="btn-music" class="mini-btn" title="Música (M)">🎵 Música: ON</button>
+        <button id="btn-sfx" class="mini-btn" title="Efectos">🔊 SFX: ON</button>
+        <button id="btn-combos-quick" class="mini-btn" title="Ver Combos (P)">👊 Combos</button>
+        <button id="btn-fullscreen" class="mini-btn" title="Pantalla Completa (F)">⛶ Pantalla</button>
+      </div>
+    </header>
+
+    <main id="stage-wrap">
+      <canvas id="game-canvas" width="960" height="540"></canvas>
+
+      <!-- Flash-style Quality / Pause / Combo Modal Overlays -->
+      <div id="overlay-title" class="overlay visible">
+        <div class="title-card">
+          <div class="stamp">EDICIÓN CLÁSICA 2010</div>
+          <h1 class="game-logo">
+            <span class="logo-main">HOBO</span>
+            <span class="logo-sub">PELEA CALLEJERA</span>
+          </h1>
+          <p class="tagline">Solo quería dormir en el basurero... ¡y ahora toda la ciudad va a pagar!</p>
+
+          <div class="difficulty-row">
+            <span class="diff-label">DIFICULTAD:</span>
+            <button class="diff-btn" data-diff="easy">Fácil</button>
+            <button class="diff-btn active" data-diff="normal">Normal</button>
+            <button class="diff-btn" data-diff="hard">Difícil</button>
+          </div>
+
+          <div class="menu-buttons">
+            <button id="btn-play" class="btn-primary">¡JUGAR AHORA!</button>
+            <div class="menu-row-2">
+              <button id="btn-how" class="btn-secondary">CONTROLES</button>
+              <button id="btn-cheats" class="btn-secondary">CLAVES</button>
+            </div>
+          </div>
+
+          <div class="controls-strip">
+            <span><b>Mover:</b> Flechas</span>
+            <span><b>Correr:</b> Doble ←/→</span>
+            <span><b>Golpe / Agarrar:</b> A</span>
+            <span><b>Patada / Lanzar:</b> S</span>
+            <span><b>Saltar:</b> Espacio / D</span>
+            <span><b>Modo WASD+J/K:</b> botón arriba</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-controls" class="overlay">
+        <div class="modal-box">
+          <h2>CONTROLES Y TRUCOS</h2>
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>← ↑ ↓ →</kbd> o <kbd>W A S D</kbd><span>Moverte por la calle (2.5D)</span></div>
+            <div class="ctrl-item"><kbd>←←</kbd> / <kbd>→→</kbd><span>Correr (golpe o patada voladora)</span></div>
+            <div class="ctrl-item"><kbd>A</kbd> o <kbd>J</kbd><span>Puñetazo / Agarrar basura o comida</span></div>
+            <div class="ctrl-item"><kbd>S</kbd> o <kbd>K</kbd><span>Patada / Lanzar objeto / Pisotón</span></div>
+            <div class="ctrl-item"><kbd>Espacio</kbd> o <kbd>L</kbd><span>Saltar (+ A/S para patada aérea)</span></div>
+            <div class="ctrl-item"><kbd>P</kbd> o <kbd>Esc</kbd><span>Pausar y ver lista de combos</span></div>
+          </div>
+          <p class="tip-note">💡 <b>Consejo de Hobo:</b> Encadena golpes con <b>A</b> y <b>S</b> rápido para activar tus combos asquerosos desbloqueados. ¡También puedes recoger botes de basura, botellas y cajas!</p>
+          <button class="btn-primary close-modal-btn">VOLVER</button>
+        </div>
+      </div>
+
+      <div id="overlay-cheats" class="overlay">
+        <div class="modal-box">
+          <h2>CLAVES SECRETAS (ESTILO 2010)</h2>
+          <p class="tip-note">Como en los juegos Flash clásicos, ingresa una clave:</p>
+          <div class="cheat-input-row">
+            <input id="cheat-input" type="text" placeholder="Ej: COMBOS, BASURA, INMORTAL..." maxlength="20" autocomplete="off" />
+            <button id="btn-apply-cheat" class="btn-secondary">ACTIVAR</button>
+          </div>
+          <div id="cheat-feedback" class="cheat-feedback"></div>
+          <div class="cheat-hints">
+            <small>Pistas: <code>COMBOS</code> (desbloquea todos los combos), <code>INMORTAL</code> (vida infinita), <code>JEFE</code> (ir directo al jefe final), <code>RESET</code> (limpiar claves).</small>
+          </div>
+          <button class="btn-primary close-modal-btn">VOLVER</button>
+        </div>
+      </div>
+
+      <div id="overlay-pause" class="overlay">
+        <div class="modal-box wide-modal">
+          <h2>PAUSA &amp; LIBRO DE COMBOS</h2>
+          <div id="combo-book-list" class="combo-book-list"></div>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn-primary">SEGUIR PELEANDO</button>
+            <button id="btn-restart" class="btn-secondary">REINICIAR</button>
+            <button id="btn-to-title" class="btn-secondary">MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-end" class="overlay">
+        <div class="modal-box">
+          <h2 id="end-title">¡NOQUEADO!</h2>
+          <p id="end-subtitle" class="end-subtitle">La policía te devolvió al callejón...</p>
+          <div id="end-stats" class="end-stats"></div>
+          <div class="pause-actions">
+            <button id="btn-end-retry" class="btn-primary">VOLVER A PELEAR</button>
+            <button id="btn-end-menu" class="btn-secondary">MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="flash-footer">
+      <span>Clásico: <b>Flechas + A / S / Espacio</b> (o cambia a <b>WASD + J / K</b> arriba)</span>
+      <span>Pausa / Combos: <b>P</b> · Saltar intro: <b>Enter / Espacio</b></span>
+    </footer>
+  </div>
+
+  <script src="src/constants.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/combos.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/hero_frames.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/engine.js"></script>
+</body>
+</html>

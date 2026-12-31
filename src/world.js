@@ -371,18 +371,19 @@
 
       // Graffiti on alley brick wall!
       ctx.save();
-      ctx.translate(185, 176);
-      ctx.rotate(-0.07);
-      ctx.font = '900 44px Impact, "Arial Black", sans-serif';
+      ctx.translate(162, 168);
+      ctx.rotate(-0.06);
+      ctx.font = '900 36px Impact, "Arial Black", sans-serif';
       ctx.lineWidth = 6;
       ctx.strokeStyle = INK;
-      ctx.strokeText('HOBO', 0, 0);
+      ctx.strokeText('BIG DADDY', 0, 0);
       ctx.fillStyle = '#9be043';
-      ctx.fillText('HOBO', 0, 0);
-      ctx.font = '900 18px Impact, sans-serif';
-      ctx.strokeText('2010', 96, 18);
-      ctx.fillStyle = '#ffbe2e';
-      ctx.fillText('2010', 96, 18);
+      ctx.fillText('BIG DADDY', 0, 0);
+      ctx.font = '900 16px Impact, sans-serif';
+      ctx.lineWidth = 4.5;
+      ctx.strokeText('♥ FELICIA SMOKE ♥', 12, 24);
+      ctx.fillStyle = '#ff6eb4';
+      ctx.fillText('♥ FELICIA SMOKE ♥', 12, 24);
       ctx.restore();
 
       // Alley window with bars

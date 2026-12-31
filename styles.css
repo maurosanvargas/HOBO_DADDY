@@ -63,8 +63,8 @@ html, body {
 
 .title-strip {
   font-family: Impact, "Arial Black", sans-serif;
-  font-size: 18px;
-  letter-spacing: 1.5px;
+  font-size: 15px;
+  letter-spacing: 1px;
   color: #fff6dc;
   text-shadow: 2px 2px 0 #000;
 }
@@ -174,19 +174,19 @@ html, body {
 
 .logo-main {
   font-family: Impact, "Arial Black", sans-serif;
-  font-size: clamp(54px, 8.5vw, 84px);
+  font-size: clamp(44px, 7vw, 70px);
   color: #ffcc33;
-  letter-spacing: 4px;
-  -webkit-text-stroke: 3.5px #0c0907;
+  letter-spacing: 3px;
+  -webkit-text-stroke: 3px #0c0907;
   text-shadow: 6px 6px 0 #0c0907, 0 0 18px rgba(255, 168, 28, 0.35);
   transform: rotate(-1.5deg);
 }
 
 .logo-sub {
   font-family: Impact, "Arial Black", sans-serif;
-  font-size: clamp(20px, 3vw, 28px);
-  color: #9be043;
-  letter-spacing: 3px;
+  font-size: clamp(19px, 2.8vw, 27px);
+  color: #ff6eb4;
+  letter-spacing: 2.5px;
   -webkit-text-stroke: 1.8px #0c0907;
   text-shadow: 3px 3px 0 #0c0907;
   margin-top: 2px;

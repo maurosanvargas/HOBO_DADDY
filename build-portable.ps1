@@ -30,7 +30,7 @@ foreach ($s in $scripts) {
   $html = [regex]::Replace($html, $pattern, { param($m) $replacement })
 }
 
-$outFile = Join-Path $distDir "HOBO-PELEA-CALLEJERA.html"
+$outFile = Join-Path $distDir "BIG-DADDY-LA-PELEA-POR-FELICIA.html"
 [System.IO.File]::WriteAllText($outFile, $html, (New-Object System.Text.UTF8Encoding($false)))
 $sizeKb = [math]::Round((Get-Item $outFile).Length / 1024, 1)
 Write-Host "OK: Generado $outFile ($sizeKb KB)"

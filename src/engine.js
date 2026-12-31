@@ -125,9 +125,9 @@
         const fb = document.getElementById('cheat-feedback');
         const code = (input.value || '').trim().toUpperCase();
         input.value = '';
-        if (code === 'COMBOS' || code === 'BASURA') {
+        if (code === 'COMBOS' || code === 'BASURA' || code === 'FELICIA' || code === 'BIGDADDY') {
           this.cheats.allCombos = true;
-          fb.textContent = '✅ ¡Todos los combos asquerosos desbloqueados al empezar!';
+          fb.textContent = '✅ ¡Poder por Felicia Smoke! Todos los combos desbloqueados.';
           audio.playUnlock();
         } else if (code === 'INMORTAL' || code === 'DIOS') {
           this.cheats.godMode = true;
@@ -142,7 +142,7 @@
           this.cheats = { allCombos: false, godMode: false, skipToBoss: false };
           fb.textContent = '🔄 Todas las claves reiniciadas.';
         } else {
-          fb.textContent = '❌ Clave inválida. Prueba COMBOS, INMORTAL o JEFE.';
+          fb.textContent = '❌ Clave inválida. Prueba FELICIA, COMBOS, INMORTAL o JEFE.';
           audio.playHurt();
         }
       };
@@ -410,7 +410,7 @@
         this.introCop = Entities.createEnemy('cop', 420, 400, diff);
         this.enemies.push(this.introCop);
       }
-      this._spawnFloatingText(this.player.x, this.player.y - 115, '¡A PELEAR!', '#ffcc33', 28);
+      this._spawnFloatingText(this.player.x, this.player.y - 125, '¡POR FELICIA!', '#ff6eb4', 28);
     }
 
     _updateIntro(dt) {
@@ -431,8 +431,8 @@
           this.introTimer = 0;
           this.speech = {
             target: cop,
-            text: '¡Ey vagabundo! ¡Lárgate del basurero!',
-            timer: 2.0
+            text: '¡Ey Big Daddy! ¡Deja de soñar con Felicia y lárgate!',
+            timer: 2.1
           };
         }
       } else if (this.introStep === 1) {
@@ -455,8 +455,8 @@
           audio.playJump();
           this.speech = {
             target: this.player,
-            text: '¡NADIE INTERRUMPE MI SIESTA!',
-            timer: 1.8
+            text: '¡NADIE INTERRUMPE MI SUEÑO CON FELICIA SMOKE!',
+            timer: 2.0
           };
           this.introStep = 3;
           this.introTimer = 0;
@@ -1218,8 +1218,8 @@
         if (item.type === 'boss') {
           this.speech = {
             target: e,
-            text: '¡SOY EL COMISARIO BIGOTES! ¡SE ACABÓ TU SUERTE!',
-            timer: 3.0
+            text: '¡SOY EL COMISARIO BIGOTES! ¡NUNCA LLEGARÁS A FELICIA SMOKE!',
+            timer: 3.2
           };
         }
       });
@@ -1560,11 +1560,11 @@
       if (victory) audio.playUnlock();
 
       document.getElementById('end-title').textContent = victory
-        ? '¡REY DE LA CALLE!'
+        ? '¡FELICIA SMOKE ES TUYA!'
         : '¡NOQUEADO!';
       document.getElementById('end-subtitle').textContent = victory
-        ? '¡Derrotaste al Comisario Bigotes! Ahora sí puedes volver a dormir tranquilo.'
-        : 'La policía te mandó de vuelta al callejón... ¡inténtalo de nuevo!';
+        ? '¡Derrotaste al Comisario Bigotes! Ahora Big Daddy puede volver a soñar con Felicia Smoke en paz.'
+        : 'La policía te despertó del sueño de Felicia Smoke... ¡inténtalo de nuevo!';
 
       document.getElementById('end-stats').innerHTML = `
         <div class="stat-box"><div class="stat-val">${this.score}</div><div class="stat-lbl">Puntaje</div></div>
@@ -1603,7 +1603,7 @@
       ctx.strokeStyle = '#120e0c';
       ctx.lineWidth = 4;
       ctx.textAlign = 'left';
-      const label = this.cheats.godMode ? 'HOBO (INMORTAL)' : 'HOBO';
+      const label = this.cheats.godMode ? 'BIG DADDY (INMORTAL)' : 'BIG DADDY';
       ctx.strokeText(label, 82, 27);
       ctx.fillStyle = '#ffcc33';
       ctx.fillText(label, 82, 27);

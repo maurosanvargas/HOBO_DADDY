@@ -1,4 +1,4 @@
-# HOBO_DADDY — Beat 'em up 2.5D estilo Flash 2010
+# BIG DADDY: La Pelea por Felicia (`HOBO_DADDY`) — Beat 'em up 2.5D estilo Flash 2010
 
 Clon/homenaje jugable en navegador del clásico *Hobo* (era Flash 2008–2010), hecho en **HTML5 Canvas + JavaScript puro** (cero frameworks, cero dependencias externas) y empaquetable en un único archivo `.html` portátil.
 
@@ -12,7 +12,7 @@ Clon/homenaje jugable en navegador del clásico *Hobo* (era Flash 2008–2010), 
 Tienes dos opciones (ambas son idénticas en gráficos, audio y jugabilidad):
 
 1. **Desarrollo / edición rápida:** abre `index.html` directamente en Chrome, Edge o Firefox (funciona tanto con doble clic por `file://` como con cualquier servidor local).
-2. **Versión portátil para compartir (Discord / correo):** abre o envía `dist/HOBO-PELEA-CALLEJERA.html`. Trae todo embebido (CSS, JS, sprites en base64 y sintetizador de audio) en un solo archivo offline de ~773 KB.
+2. **Versión portátil para compartir (Discord / correo):** abre o envía `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html`. Trae todo embebido (CSS, JS, sprites en base64 y sintetizador de audio) en un solo archivo offline de ~773 KB.
 
 ### Controles
 
@@ -69,7 +69,7 @@ El proyecto usa scripts clásicos ordenados bajo el namespace global `window.Hob
 ├── dist/
 │   └── HOBO-PELEA-CALLEJERA.html   # Build portátil autocontenido (generado por build-portable.ps1)
 ├── process-sprites.ps1             # Recorta las hojas 3x2 de assets/raw/, limpia fondo magenta y regenera src/hero_frames.js
-├── build-portable.ps1              # Empaqueta index.html + styles.css + src/*.js en dist/HOBO-PELEA-CALLEJERA.html
+├── build-portable.ps1              # Empaqueta index.html + styles.css + src/*.js en dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html
 ├── AGENTS.md                       # Guía técnica para IAs + gatillado especial para colaboradores
 └── CLAUDE.md                       # Puntero corto hacia AGENTS.md
 ```
@@ -86,12 +86,12 @@ El proyecto usa scripts clásicos ordenados bajo el namespace global `window.Hob
   Get-ChildItem src\*.js | ForEach-Object { node --check $_.FullName }
   ```
 
-### 2. Regenerar el archivo portátil (`dist/HOBO-PELEA-CALLEJERA.html`)
+### 2. Regenerar el archivo portátil (`dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html`)
 Cada vez que hagas cambios en `index.html`, `styles.css` o `src/*.js`, corre en Windows PowerShell:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-portable.ps1
 ```
-Eso reconstruye `dist/HOBO-PELEA-CALLEJERA.html` listo para compartir.
+Eso reconstruye `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html` listo para compartir.
 
 ### 3. Actualizar sprites del protagonista
 Si reemplazas alguna hoja 3x2 (fondo sólido `#FF00FF`) en `assets/raw/`:

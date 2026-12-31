@@ -250,16 +250,56 @@
 
     ctx.restore();
 
-    // Floating Zzz when sleeping
+    // Dream cloud: Big dreaming of Felicia Smoke + Zzz!
     if (c.state === 'sleep') {
       ctx.save();
-      ctx.font = '900 22px Impact, sans-serif';
+      const bob = Math.sin(time * 3.2) * 3.5;
+      const dx = c.x - 6;
+      const dy = c.y - 118 + bob;
+
+      // Trailing thought dots
+      ctx.fillStyle = '#fff9f2';
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 4;
-      const zOff = (time * 24) % 30;
-      ctx.strokeText('Zzz...', c.x + 28, c.y - 46 - zOff);
-      ctx.fillStyle = '#fff9d6';
-      ctx.fillText('Zzz...', c.x + 28, c.y - 46 - zOff);
+      ctx.lineWidth = 2.6;
+      [
+        { x: c.x + 14, y: c.y - 52, r: 5 },
+        { x: c.x + 4, y: c.y - 70, r: 7.5 }
+      ].forEach((dot) => {
+        ctx.beginPath();
+        ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Fluffy cartoon dream cloud (wide enough for ♥ FELICIA SMOKE ♥)
+      ctx.beginPath();
+      ctx.arc(dx - 54, dy + 2, 24, 0, Math.PI * 2);
+      ctx.arc(dx - 24, dy - 14, 28, 0, Math.PI * 2);
+      ctx.arc(dx + 16, dy - 14, 28, 0, Math.PI * 2);
+      ctx.arc(dx + 50, dy + 2, 24, 0, Math.PI * 2);
+      ctx.arc(dx + 22, dy + 16, 24, 0, Math.PI * 2);
+      ctx.arc(dx - 20, dy + 16, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Fill interior cleanly over overlapping arcs
+      ctx.beginPath();
+      ctx.ellipse(dx - 2, dy + 2, 68, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dream text: Felicia Smoke + pulsing heart
+      const heartPulse = 1 + Math.sin(time * 7) * 0.08;
+      ctx.save();
+      ctx.translate(dx - 2, dy - 1);
+      ctx.scale(heartPulse, heartPulse);
+      ctx.textAlign = 'center';
+      ctx.font = '900 13px Impact, "Arial Black", sans-serif';
+      ctx.fillStyle = '#e02875';
+      ctx.fillText('♥ FELICIA SMOKE ♥', 0, 1);
+      ctx.font = '900 11px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#6b4c5e';
+      ctx.fillText('Zzz... ♥', 0, 15);
+      ctx.restore();
+
       ctx.restore();
     } else if (c.state === 'down') {
       // Dizzy cartoon stars when downed

@@ -65,7 +65,7 @@
       name: 'CHORRO VOMITIVO',
       seq: ['A', 'S', 'S', 'A'],
       desc: '¡El clásico definitivo! Rayo verde arrasador que rompe escudos y barre la calle.',
-      bannerSub: '¡EL COMBO DEFINITIVO DE HOBO!',
+      bannerSub: '¡EL COMBO DEFINITIVO DE BIG DADDY!',
       damage: 48,
       knockback: 560,
       color: '#62e838',

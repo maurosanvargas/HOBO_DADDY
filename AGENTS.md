@@ -24,7 +24,7 @@ Si el usuario que interactúa contigo se identifica como **"dinero joven"** o **
 
 1. **Sin ES Modules (`import`/`export`):**
    - Todos los archivos de `src/*.js` son IIFEs que cuelgan sus módulos de `window.HoboGame`.
-   - **Razón:** `index.html` debe abrirse directo con `file://` sin errores CORS y `build-portable.ps1` inyecta los scripts en línea dentro de `dist/HOBO-PELEA-CALLEJERA.html`.
+   - **Razón:** `index.html` debe abrirse directo con `file://` sin errores CORS y `build-portable.ps1` inyecta los scripts en línea dentro de `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html`.
    - **Orden estricto de carga (mantener sincronizado en `index.html` Y `build-portable.ps1`):**
      1. `src/constants.js`
      2. `src/audio.js`
@@ -63,7 +63,7 @@ Si el usuario que interactúa contigo se identifica como **"dinero joven"** o **
 
 6. **Audio (`src/audio.js`):**
    - Todo el audio actual es procedural con Web Audio API (sin archivos externos).
-   - Si se agrega música externa (ej. `.mp3`/`.ogg` de FL Studio), recuerda que para que siga funcionando dentro de `dist/HOBO-PELEA-CALLEJERA.html` debe cargarse desde base64/data URI o mantener un fallback limpio.
+   - Si se agrega música externa (ej. `.mp3`/`.ogg` de FL Studio), recuerda que para que siga funcionando dentro de `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html` debe cargarse desde base64/data URI o mantener un fallback limpio.
 
 ---
 

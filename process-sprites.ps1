@@ -195,20 +195,23 @@ public class SpriteProcessor {
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies System.Drawing
 
 $jobs = @(
-  # Big Daddy Core (existing 17)
-  @{ key = "idle";          dir = $framesDir; rel = "assets/frames/idle.png";          sheet = "hero_action_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
-  @{ key = "walk";          dir = $framesDir; rel = "assets/frames/walk.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
-  @{ key = "punch";         dir = $framesDir; rel = "assets/frames/punch.png";         sheet = "hero_action_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 225; maxH = 165 },
-  @{ key = "kick";          dir = $framesDir; rel = "assets/frames/kick.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 225; maxH = 165 },
-  @{ key = "hurt";          dir = $framesDir; rel = "assets/frames/hurt.png";          sheet = "hero_action_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 205; maxH = 165 },
+  # Big Daddy v2 Core Combat (6 — 100% unified athletic proportions)
+  @{ key = "idle";          dir = $framesDir; rel = "assets/frames/idle.png";          sheet = "hero_action_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "walk";          dir = $framesDir; rel = "assets/frames/walk.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "punch";         dir = $framesDir; rel = "assets/frames/punch.png";         sheet = "hero_action_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 240; maxH = 175 },
+  @{ key = "punch2";        dir = $framesDir; rel = "assets/frames/punch2.png";        sheet = "hero_action_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 245; maxH = 175 },
+  @{ key = "kick";          dir = $framesDir; rel = "assets/frames/kick.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 175 },
+  @{ key = "hurt";          dir = $framesDir; rel = "assets/frames/hurt.png";          sheet = "hero_action_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 220; maxH = 175 },
 
-  @{ key = "burp";          dir = $framesDir; rel = "assets/frames/burp.png";          sheet = "hero_combos_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 195; maxH = 165 },
-  @{ key = "booger";        dir = $framesDir; rel = "assets/frames/booger.png";        sheet = "hero_combos_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 185; maxH = 165 },
-  @{ key = "fart";          dir = $framesDir; rel = "assets/frames/fart.png";          sheet = "hero_combos_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
-  @{ key = "belly";         dir = $framesDir; rel = "assets/frames/belly.png";         sheet = "hero_combos_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 130 },
-  @{ key = "puke";          dir = $framesDir; rel = "assets/frames/puke.png";          sheet = "hero_combos_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 195; maxH = 165 },
-  @{ key = "sleep";         dir = $framesDir; rel = "assets/frames/sleep.png";         sheet = "hero_combos_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 210; maxH = 110 },
+  # Big Daddy v2 Specials & Sleep (6 — exact same v2 proportions)
+  @{ key = "burp";          dir = $framesDir; rel = "assets/frames/burp.png";          sheet = "hero_combos_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 215; maxH = 175 },
+  @{ key = "booger";        dir = $framesDir; rel = "assets/frames/booger.png";        sheet = "hero_combos_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 175 },
+  @{ key = "fart";          dir = $framesDir; rel = "assets/frames/fart.png";          sheet = "hero_combos_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "belly";         dir = $framesDir; rel = "assets/frames/belly.png";         sheet = "hero_combos_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 225; maxH = 130 },
+  @{ key = "puke";          dir = $framesDir; rel = "assets/frames/puke.png";          sheet = "hero_combos_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 175 },
+  @{ key = "sleep";         dir = $framesDir; rel = "assets/frames/sleep.png";         sheet = "hero_combos_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 220; maxH = 100 },
 
+  # Big Daddy Reactive HUD Faces (6)
   @{ key = "face_normal";   dir = $framesDir; rel = "assets/frames/face_normal.png";   sheet = "hero_faces_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
   @{ key = "face_angry";    dir = $framesDir; rel = "assets/frames/face_angry.png";    sheet = "hero_faces_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
   @{ key = "face_hurt";     dir = $framesDir; rel = "assets/frames/face_hurt.png";     sheet = "hero_faces_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
@@ -216,13 +219,13 @@ $jobs = @(
   @{ key = "face_smug";     dir = $framesDir; rel = "assets/frames/face_smug.png";     sheet = "hero_faces_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
   @{ key = "face_ultimate"; dir = $framesDir; rel = "assets/frames/face_ultimate.png"; sheet = "hero_faces_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
 
-  # Big Daddy Extra 6
-  @{ key = "walk2";         dir = $framesDir; rel = "assets/frames/walk2.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
-  @{ key = "jump";          dir = $framesDir; rel = "assets/frames/jump.png";          sheet = "hero_extra_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 165 },
-  @{ key = "dash";          dir = $framesDir; rel = "assets/frames/dash.png";          sheet = "hero_extra_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 215; maxH = 155 },
-  @{ key = "carry";         dir = $framesDir; rel = "assets/frames/carry.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 1; cols = 3; rows = 2; maxW = 190; maxH = 172 },
-  @{ key = "uppercut";      dir = $framesDir; rel = "assets/frames/uppercut.png";      sheet = "hero_extra_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 205; maxH = 178 },
-  @{ key = "victory";       dir = $framesDir; rel = "assets/frames/victory.png";       sheet = "hero_extra_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 195; maxH = 178 },
+  # Big Daddy v2 Extra Actions (6 — original v2 anchor sheet)
+  @{ key = "walk2";         dir = $framesDir; rel = "assets/frames/walk2.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "jump";          dir = $framesDir; rel = "assets/frames/jump.png";          sheet = "hero_extra_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 215; maxH = 175 },
+  @{ key = "dash";          dir = $framesDir; rel = "assets/frames/dash.png";          sheet = "hero_extra_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 225; maxH = 158 },
+  @{ key = "carry";         dir = $framesDir; rel = "assets/frames/carry.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 1; cols = 3; rows = 2; maxW = 210; maxH = 192 },
+  @{ key = "uppercut";      dir = $framesDir; rel = "assets/frames/uppercut.png";      sheet = "hero_extra_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 220; maxH = 196 },
+  @{ key = "victory";       dir = $framesDir; rel = "assets/frames/victory.png";       sheet = "hero_extra_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 196 },
 
   # Boss 1: PALIPA (6)
   @{ key = "palipa_idle";   dir = $bossesDir; rel = "assets/bosses/palipa_idle.png";   sheet = "boss_palipa_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },

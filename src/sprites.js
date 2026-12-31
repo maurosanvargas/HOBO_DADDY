@@ -66,7 +66,7 @@
     }
 
     let frameKey = 'idle';
-    let scale = 0.80;
+    let scale = 0.78;
     let offsetX = 0;
     let offsetY = 4;
     let rot = 0;
@@ -77,14 +77,14 @@
 
     if (c.state === 'sleep' || c.state === 'down' || c.state === 'dead') {
       frameKey = 'sleep';
-      scale = 0.72;
+      scale = 0.78;
       offsetY = 8;
     } else if (c.state === 'victory') {
       frameKey = hs.victory && hs.victory.img.complete ? 'victory' : 'idle';
-      scale = 0.76;
+      scale = 0.78;
     } else if (c.dashTimer > 0) {
       frameKey = hs.dash && hs.dash.img.complete ? 'dash' : 'walk';
-      scale = 0.82;
+      scale = 0.80;
       offsetY = 6;
     } else if (c.state === 'hurt' || c.state === 'knockback') {
       frameKey = 'hurt';
@@ -93,22 +93,22 @@
       if (c.activeCombo === 'spit' || c.activeCombo === 'burp') {
         frameKey = 'burp';
         const p = Math.sin(Math.min(1, (c.attackProgress || 0) * 1.6) * Math.PI);
-        sx = 1 + p * 0.08;
-        sy = 1 - p * 0.04;
+        sx = 1 + p * 0.06;
+        sy = 1 - p * 0.03;
       } else if (c.activeCombo === 'booger') {
         frameKey = 'booger';
       } else if (c.activeCombo === 'fart') {
         frameKey = 'fart';
         const p = Math.sin(Math.min(1, (c.attackProgress || 0) * 1.5) * Math.PI);
-        sy = 1 - p * 0.05;
-        sx = 1 + p * 0.05;
+        sy = 1 - p * 0.04;
+        sx = 1 + p * 0.04;
       } else if (c.activeCombo === 'belly') {
         frameKey = 'belly';
-        scale = 0.78;
+        scale = 0.80;
         offsetY = -12;
       } else if (c.activeCombo === 'puke') {
         frameKey = 'puke';
-        const shake = Math.sin(time * 42) * 0.03;
+        const shake = Math.sin(time * 42) * 0.025;
         sx = 1 + shake;
         sy = 1 - shake;
       }
@@ -118,38 +118,43 @@
       if (c.attackType === 'kick' || c.attackType === 'jump_kick' || c.attackType === 'dash_kick') {
         frameKey = 'kick';
         offsetX = lunge * 12;
-        sx = 1 + lunge * 0.06;
       } else if (c.attackType === 'heavy') {
-        frameKey = hs.uppercut && hs.uppercut.img.complete ? 'uppercut' : 'punch';
-        scale = frameKey === 'uppercut' ? 0.76 : 0.80;
-        offsetX = lunge * 16;
-        sx = 1 + lunge * 0.08;
+        frameKey = hs.uppercut && hs.uppercut.img.complete ? 'uppercut' : 'punch2';
+        offsetX = lunge * 14;
+      } else if (c.attackType === 'punch2') {
+        frameKey = hs.punch2 && hs.punch2.img.complete ? 'punch2' : 'punch';
+        offsetX = lunge * 15;
       } else {
         frameKey = 'punch';
         offsetX = lunge * 11;
-        sx = 1 + lunge * 0.05;
-        if (c.attackType === 'punch2') rot = 0.05 * lunge;
       }
     } else if (c.heldProp || c.grabbedEnemy) {
       frameKey = hs.carry && hs.carry.img.complete ? 'carry' : 'idle';
-      scale = frameKey === 'carry' ? 0.77 : 0.80;
       if (moving) offsetY = 4 - Math.abs(Math.sin(time * 9)) * 4;
     } else if (c.z > 6) {
       frameKey = hs.jump && hs.jump.img.complete ? 'jump' : 'walk';
     } else if (moving) {
-      // Smooth 4-step alternating walk cycle using walk + idle + walk2!
-      const freq = c.isRunning ? 14 : 9.5;
-      const stepPhase = Math.floor((time * freq) % 4);
-      if (stepPhase === 0) frameKey = 'walk';
-      else if (stepPhase === 2) frameKey = hs.walk2 && hs.walk2.img.complete ? 'walk2' : 'walk';
-      else frameKey = 'idle';
-      const bob = Math.abs(Math.sin(time * freq * 0.5 * Math.PI));
-      offsetY = 4 - bob * (c.isRunning ? 7 : 3.5);
-      rot = c.isRunning ? 0.11 : 0.03;
+      // Smooth 4-phase dedicated walk/run cycle (NEVER interrupts with fighting idle stance!)
+      if (c.isRunning) {
+        const freq = 13;
+        const stepPhase = Math.floor((time * freq) % 4);
+        const runSeq = ['walk', 'dash', 'walk2', 'walk_pass'];
+        frameKey = runSeq[stepPhase];
+        offsetY = 4 - Math.abs(Math.sin(time * freq * 0.5 * Math.PI)) * 6;
+        rot = 0.08;
+      } else {
+        const freq = 9.5;
+        const stepPhase = Math.floor((time * freq) % 4);
+        const walkSeq = ['walk', 'walk_pass', 'walk2', 'walk_pass'];
+        frameKey = walkSeq[stepPhase];
+        const bob = stepPhase === 1 || stepPhase === 3 ? 3.5 : 0;
+        offsetY = 4 - bob;
+        rot = 0.025;
+      }
     } else {
       const breath = Math.sin(time * 4.5);
-      sy = 1 + breath * 0.022;
-      sx = 1 - breath * 0.014;
+      sy = 1 + breath * 0.018;
+      sx = 1 - breath * 0.012;
     }
 
     const sprite = hs[frameKey] && hs[frameKey].img.complete && hs[frameKey].img.naturalWidth > 0
@@ -194,19 +199,19 @@
     }
     ctx.restore();
 
-    // Dream cloud: Big dreaming of Felicia Smoke + Zzz!
+    // Dream cloud: Big dreaming of Felicia Smoke + Zzz! (anchored above his left-side head in v2 sleep pose)
     if (c.state === 'sleep') {
       ctx.save();
       const bob = Math.sin(time * 3.2) * 3.5;
-      const dx = c.x - 6;
+      const dx = c.x - 16;
       const dy = c.y - 118 + bob;
 
       ctx.fillStyle = '#fff9f2';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.6;
       [
-        { x: c.x + 14, y: c.y - 52, r: 5 },
-        { x: c.x + 4, y: c.y - 70, r: 7.5 }
+        { x: c.x - 36, y: c.y - 52, r: 5 },
+        { x: c.x - 28, y: c.y - 70, r: 7.5 }
       ].forEach((dot) => {
         ctx.beginPath();
         ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);

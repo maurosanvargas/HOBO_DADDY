@@ -1,7 +1,7 @@
 (function () {
   window.HoboGame = window.HoboGame || {};
 
-  // Multi-bus Web Audio Synthesizer with dedicated soft UI/Pop-up gain channel
+  // Hybrid Multi-Bus Web Audio + Plug & Play FL Studio Track Player (Loop + Smooth Crossfade!)
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -12,10 +12,16 @@
 
       this.sfxEnabled = true;
       this.musicEnabled = true;
-      this.musicMode = 'none'; // 'none' | 'street' | 'club' | 'gamer' | 'boss'
+      this.musicMode = 'none';
       this.musicTimer = null;
       this.step = 0;
       this.noiseBuffer = null;
+
+      // Plug & Play HTMLAudio crossfade channels for FL Studio .mp3/.ogg loops
+      this.activeTrackEl = null;
+      this.activeTrackUrl = null;
+      this.fadeInterval = null;
+      this.trackCache = {};
     }
 
     init() {
@@ -41,15 +47,25 @@
       }
     }
 
+    _getTargetTrackVolume() {
+      const S = window.HoboGame.Settings;
+      const vols = S ? S.data.volumes : { master: 0.85, music: 0.58 };
+      return this.musicEnabled ? Math.max(0, Math.min(1, vols.master * vols.music)) : 0;
+    }
+
     applyVolumes() {
-      if (!this.ctx || !this.masterGain) return;
       const S = window.HoboGame.Settings;
       const vols = S ? S.data.volumes : { master: 0.85, music: 0.58, sfx: 0.78, ui: 0.28 };
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.setTargetAtTime(vols.master, now, 0.02);
-      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? vols.music : 0, now, 0.02);
-      this.sfxGain.gain.setTargetAtTime(this.sfxEnabled ? vols.sfx : 0, now, 0.02);
-      this.uiGain.gain.setTargetAtTime(this.sfxEnabled ? vols.ui : 0, now, 0.02);
+      if (this.ctx && this.masterGain) {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.setTargetAtTime(vols.master, now, 0.02);
+        this.musicGain.gain.setTargetAtTime(this.musicEnabled ? vols.music : 0, now, 0.02);
+        this.sfxGain.gain.setTargetAtTime(this.sfxEnabled ? vols.sfx : 0, now, 0.02);
+        this.uiGain.gain.setTargetAtTime(this.sfxEnabled ? vols.ui : 0, now, 0.02);
+      }
+      if (this.activeTrackEl && !this.fadeInterval) {
+        this.activeTrackEl.volume = this._getTargetTrackVolume();
+      }
     }
 
     _createNoiseBuffer() {
@@ -121,14 +137,18 @@
       });
     }
 
+    playPerfectDodge() {
+      this._playTone('sine', 520, 1240, 0.22, 0.2);
+      this._playTone('triangle', 780, 1560, 0.25, 0.14, 0.04);
+      this._playNoise(0.16, 2600, 'highpass', 0.12);
+    }
+
     playDash() {
       this._playNoise(0.14, 1800, 'bandpass', 0.18, 0, 1.4);
       this._playTone('sine', 420, 190, 0.12, 0.12);
     }
 
-    playGrab() {
-      this._playTone('triangle', 240, 420, 0.1, 0.18);
-    }
+    playGrab() { this._playTone('triangle', 240, 420, 0.1, 0.18); }
 
     playHype() {
       this._playTone('sawtooth', 220, 880, 0.35, 0.16);
@@ -187,36 +207,26 @@
       this._playNoise(0.15, 900, 'bandpass', 0.22, 0, 1.2);
     }
 
-    playJump() {
-      this._playTone('sine', 190, 430, 0.13, 0.13);
-    }
-
-    playPickup() {
-      this._playTone('triangle', 320, 540, 0.09, 0.14);
-    }
-
+    playJump() { this._playTone('sine', 190, 430, 0.13, 0.13); }
+    playPickup() { this._playTone('triangle', 320, 540, 0.09, 0.14); }
     playEat() {
       this._playNoise(0.07, 1100, 'bandpass', 0.16, 0, 1.5);
       this._playNoise(0.07, 1300, 'bandpass', 0.16, 0.09, 1.5);
       this._playTone('sine', 420, 740, 0.16, 0.12, 0.12);
     }
-
     playHurt() {
       this._playTone('sawtooth', 260, 120, 0.16, 0.18);
       this._playNoise(0.1, 700, 'lowpass', 0.14);
     }
-
     playKO() {
       this._playTone('sawtooth', 290, 75, 0.34, 0.2);
       this._playTone('triangle', 180, 52, 0.36, 0.2, 0.05);
     }
-
     playSpit() {
       this._playNoise(0.08, 2200, 'bandpass', 0.2, 0, 2.5);
       this._playTone('sine', 520, 980, 0.07, 0.13);
       this._playTone('triangle', 840, 240, 0.12, 0.14, 0.05);
     }
-
     playBurp() {
       if (!this.sfxEnabled) return;
       this.init();
@@ -248,7 +258,6 @@
       osc.stop(now + 0.5);
       lfo.stop(now + 0.5);
     }
-
     playFart() {
       if (!this.sfxEnabled) return;
       this.init();
@@ -280,27 +289,107 @@
       osc.stop(now + 0.46);
       lfo.stop(now + 0.46);
     }
-
     playBooger() {
       this._playTone('sine', 260, 720, 0.08, 0.15);
       this._playNoise(0.11, 1500, 'bandpass', 0.18, 0.04, 2.2);
     }
-
     playBellySlam() {
       this._playTone('triangle', 140, 32, 0.34, 0.38);
       this._playTone('sine', 95, 28, 0.38, 0.32);
       this._playNoise(0.22, 480, 'lowpass', 0.28);
     }
-
     playPuke() {
       this._playNoise(0.55, 680, 'bandpass', 0.22, 0, 2.4);
       this._playTone('sawtooth', 145, 76, 0.52, 0.16);
       this._playTone('triangle', 220, 95, 0.46, 0.12, 0.08);
     }
-
     playBossRoar() {
       this._playTone('sawtooth', 180, 62, 0.48, 0.24);
       this._playNoise(0.32, 620, 'bandpass', 0.2, 0, 1.5);
+    }
+
+    // Resolves FL Studio custom track URL (supports boss_palipa/felicia/ghibli -> fallback boss)
+    _resolveTrackUrl(mode) {
+      const tracks = window.HoboGame.MUSIC_TRACKS;
+      if (!tracks) return null;
+      if (tracks[mode]) return tracks[mode];
+      if (mode && mode.startsWith('boss_') && tracks.boss) return tracks.boss;
+      return null;
+    }
+
+    _crossfadeToTrack(url) {
+      if (this.activeTrackUrl === url && this.activeTrackEl && !this.activeTrackEl.paused) {
+        return true;
+      }
+      const prevEl = this.activeTrackEl;
+      if (this.fadeInterval) {
+        clearInterval(this.fadeInterval);
+        this.fadeInterval = null;
+      }
+
+      let nextEl = this.trackCache[url];
+      if (!nextEl) {
+        nextEl = new Audio(url);
+        nextEl.loop = true;
+        nextEl.preload = 'auto';
+        this.trackCache[url] = nextEl;
+      }
+
+      nextEl.currentTime = 0;
+      nextEl.volume = 0;
+      const targetVol = this._getTargetTrackVolume();
+      const playPromise = nextEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+
+      this.activeTrackEl = nextEl;
+      this.activeTrackUrl = url;
+
+      // Smooth 0.8s crossfade between normal level track & Boss track!
+      const steps = 20;
+      let curStep = 0;
+      const prevStartVol = prevEl ? prevEl.volume : 0;
+      this.fadeInterval = setInterval(() => {
+        curStep++;
+        const ratio = Math.min(1, curStep / steps);
+        const curTarget = this._getTargetTrackVolume();
+        nextEl.volume = curTarget * ratio;
+        if (prevEl && prevEl !== nextEl) {
+          prevEl.volume = Math.max(0, prevStartVol * (1 - ratio));
+        }
+        if (curStep >= steps) {
+          if (prevEl && prevEl !== nextEl) {
+            prevEl.pause();
+            prevEl.currentTime = 0;
+          }
+          clearInterval(this.fadeInterval);
+          this.fadeInterval = null;
+        }
+      }, 40);
+      return true;
+    }
+
+    _fadeOutTrack() {
+      const prevEl = this.activeTrackEl;
+      this.activeTrackEl = null;
+      this.activeTrackUrl = null;
+      if (this.fadeInterval) {
+        clearInterval(this.fadeInterval);
+        this.fadeInterval = null;
+      }
+      if (!prevEl) return;
+      const startVol = prevEl.volume;
+      let step = 0;
+      const iv = setInterval(() => {
+        step++;
+        prevEl.volume = Math.max(0, startVol * (1 - step / 12));
+        if (step >= 12) {
+          prevEl.pause();
+          prevEl.currentTime = 0;
+          clearInterval(iv);
+        }
+      }, 35);
     }
 
     startMusic(mode = 'street') {
@@ -309,9 +398,23 @@
         clearInterval(this.musicTimer);
         this.musicTimer = null;
       }
-      if (!this.musicEnabled || mode === 'none') return;
+      if (!this.musicEnabled || mode === 'none') {
+        this._fadeOutTrack();
+        return;
+      }
+
+      // 1. Check Plug & Play FL Studio track first!
+      const customUrl = this._resolveTrackUrl(mode);
+      if (customUrl) {
+        this._crossfadeToTrack(customUrl);
+        return;
+      }
+
+      // 2. Fallback to built-in Web Audio arcade synth loop
+      this._fadeOutTrack();
       this.init();
-      const bpm = mode === 'boss' ? 156 : mode === 'club' ? 128 : mode === 'gamer' ? 142 : 132;
+      const synthMode = mode.startsWith('boss') ? 'boss' : mode;
+      const bpm = synthMode === 'boss' ? 156 : synthMode === 'club' ? 128 : synthMode === 'gamer' ? 142 : 132;
       const stepMs = (60000 / bpm) / 2;
       this.step = 0;
 
@@ -333,14 +436,12 @@
           lead: [293.66, 293.66, 349.23, 0, 392.0, 349.23, 440.0, 0, 466.16, 440.0, 392.0, 349.23, 329.63, 0, 293.66, 261.63]
         }
       };
-
-      const pat = patterns[mode] || patterns.street;
+      const pat = patterns[synthMode] || patterns.street;
 
       this.musicTimer = setInterval(() => {
         if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
         const idx = this.step % 16;
-
-        if (idx % 4 === 0 || (mode === 'boss' && idx === 14)) {
+        if (idx % 4 === 0 || (synthMode === 'boss' && idx === 14)) {
           this._playTone('triangle', 120, 38, 0.11, 0.16, 0, 'music');
         }
         if (idx === 4 || idx === 12) {
@@ -350,11 +451,11 @@
         }
         const b = pat.bass[idx];
         if (b > 0) {
-          this._playTone(mode === 'club' ? 'triangle' : 'sawtooth', b, b * 0.99, 0.14, 0.08, 0, 'music');
+          this._playTone(synthMode === 'club' ? 'triangle' : 'sawtooth', b, b * 0.99, 0.14, 0.08, 0, 'music');
         }
         const bar = Math.floor(this.step / 16) % 2;
         const l = pat.lead[idx];
-        if (l > 0 && (bar === 1 || mode === 'boss' || mode === 'gamer')) {
+        if (l > 0 && (bar === 1 || synthMode === 'boss' || synthMode === 'gamer')) {
           this._playTone('square', l, l, 0.11, 0.04, 0, 'music');
         }
         this.step++;
@@ -367,6 +468,7 @@
         clearInterval(this.musicTimer);
         this.musicTimer = null;
       }
+      this._fadeOutTrack();
     }
   }
 

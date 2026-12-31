@@ -12,6 +12,7 @@
     matchCombo,
     LEVELS,
     Lighting,
+    Particles,
     World,
     Sprites,
     Entities,
@@ -43,6 +44,8 @@
       this.camLookAhead = 65;
       this.camLockX = null;
       this.hitstop = 0;
+      this.slowMoTimer = 0;
+      this.perfectDodgeFlash = 0;
       this.shakeTime = 0;
       this.shakeMag = 0;
 
@@ -53,7 +56,8 @@
       this.projectiles = [];
       this.fx = [];
       this.texts = [];
-      this.bills = []; // Decorative flying bills for Palipa/Felicia
+      this.bills = [];
+      Particles.clear(); // Decorative flying bills for Palipa/Felicia
 
       // Progress & stats
       this.score = 0;
@@ -118,7 +122,9 @@
       this.fx = [];
       this.texts = [];
       this.bills = [];
+      Particles.clear();
       document.getElementById('btn-skip-tut-top').classList.add('hidden');
+      document.getElementById('btn-skip-tut-canvas').classList.add('hidden');
     }
 
     _refreshLevelButtons() {
@@ -170,11 +176,16 @@
         });
       });
 
-      // Play / Tutorial
+      // Play -> ALWAYS starts with Level 1 Alley Dream Intro FIRST, then hands off to Tutorial (which can be skipped!)
       document.getElementById('btn-play').addEventListener('click', () => {
         audio.init();
-        const lvl = this.cheats.skipToBossLevel !== null ? this.cheats.skipToBossLevel : this.selectedLevelIdx;
-        this.startCampaign(lvl, false);
+        if (this.cheats.skipToBossLevel !== null) {
+          this.startCampaign(this.cheats.skipToBossLevel, false);
+        } else if (this.selectedLevelIdx === 0) {
+          this.startCampaign(0, false, true); // play intro -> then tutorial!
+        } else {
+          this.startCampaign(this.selectedLevelIdx, false, false);
+        }
       });
 
       document.getElementById('btn-tutorial').addEventListener('click', () => {
@@ -182,13 +193,16 @@
         this.startTutorial();
       });
 
-      document.getElementById('btn-skip-tut-top').addEventListener('click', () => {
+      const skipTutorial = () => {
         if (this.mode === 'tutorial') {
           Tutorial.stop();
           document.getElementById('btn-skip-tut-top').classList.add('hidden');
-          this.startCampaign(0, false);
+          document.getElementById('btn-skip-tut-canvas').classList.add('hidden');
+          this._beginLevel1CombatAfterTutorial();
         }
-      });
+      };
+      document.getElementById('btn-skip-tut-top').addEventListener('click', skipTutorial);
+      document.getElementById('btn-skip-tut-canvas').addEventListener('click', skipTutorial);
 
       // Options modal
       const openOptions = (returnTo) => {
@@ -348,6 +362,12 @@
         this.startCampaign(this.currentLevelIdx, false);
       });
       document.getElementById('btn-end-menu').addEventListener('click', () => this.returnToTitle());
+
+      // Credits modal
+      const openCredits = () => this._showOverlay('overlay-credits');
+      document.getElementById('btn-credits').addEventListener('click', openCredits);
+      document.getElementById('btn-end-credits').addEventListener('click', openCredits);
+      document.getElementById('btn-close-credits').addEventListener('click', () => this.returnToTitle());
     }
 
     _syncOptionsUI() {
@@ -428,6 +448,12 @@
         const code = e.code;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
           e.preventDefault();
+        }
+
+        if (code === 'Tab' && this.mode === 'tutorial') {
+          e.preventDefault();
+          document.getElementById('btn-skip-tut-canvas').click();
+          return;
         }
 
         if (code === 'KeyF') {
@@ -511,6 +537,7 @@
       this.fx = [];
       this.texts = [];
       this.bills = [];
+      Particles.clear();
       this.camX = 0;
       this.camLockX = 0;
       this.goPendingX = null;
@@ -520,6 +547,7 @@
       this.mode = 'tutorial';
       this._showOverlay(null);
       document.getElementById('btn-skip-tut-top').classList.remove('hidden');
+      document.getElementById('btn-skip-tut-canvas').classList.remove('hidden');
       audio.startMusic('street');
     }
 
@@ -529,16 +557,43 @@
       if (done) {
         Achievements.unlock('tut_grad');
         document.getElementById('btn-skip-tut-top').classList.add('hidden');
+        document.getElementById('btn-skip-tut-canvas').classList.add('hidden');
         this._spawnFloatingText(this.player.x, this.player.y - 135, '¡TUTORIAL COMPLETADO!', '#53fc18', 26);
         setTimeout(() => {
-          if (this.mode === 'tutorial') this.startCampaign(0, false);
-        }, 1200);
+          if (this.mode === 'tutorial') this._beginLevel1CombatAfterTutorial();
+        }, 1100);
       }
     }
 
-    startCampaign(levelIdx = 0, keepProgress = false) {
+    _beginLevel1CombatAfterTutorial() {
+      const diff = CONST.DIFFICULTY[this.difficulty];
+      this.mode = 'playing';
+      this.currentLevelIdx = 0;
+      this.currentLevel = LEVELS[0];
+      this.player.state = 'idle';
+      this.player.hp = this.player.maxHp;
+      this.player.x = 180;
+      this.player.y = 405;
+      this.player.facing = 1;
+      this.enemies = [];
+      this.props = Entities.buildPropsForLevel(this.currentLevel);
+      this.projectiles = [];
+      this.encountersDone = new Set();
+      this.camX = 0;
+      const enc0 = this.currentLevel.encounters[0];
+      this.activeEncounter = enc0;
+      this.activeWaveIdx = 0;
+      this.camLockX = enc0.lockX;
+      this.introCop = Entities.createEnemy('night_cop', 440, 405, diff);
+      this.enemies.push(this.introCop);
+      this._spawnFloatingText(this.player.x, this.player.y - 128, '¡POR FELICIA!', '#ff6eb4', 28);
+    }
+
+    startCampaign(levelIdx = 0, keepProgress = false, tutorialAfterIntro = false) {
       Tutorial.stop();
+      this.tutorialAfterIntro = !!tutorialAfterIntro;
       document.getElementById('btn-skip-tut-top').classList.add('hidden');
+      document.getElementById('btn-skip-tut-canvas').classList.add('hidden');
 
       this.currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIdx));
       this.currentLevel = LEVELS[this.currentLevelIdx];
@@ -555,6 +610,7 @@
       this.fx = [];
       this.texts = [];
       this.bills = [];
+      Particles.clear();
 
       this.score = prevScore;
       this.koCount = prevKO;
@@ -674,20 +730,14 @@
 
     _finishIntro() {
       if (this.mode !== 'intro') return;
-      this.mode = 'playing';
-      this.player.state = 'idle';
       this.speech = null;
       Achievements.unlock('wake_up');
-      const enc0 = this.currentLevel.encounters[0];
-      this.activeEncounter = enc0;
-      this.activeWaveIdx = 0;
-      this.camLockX = enc0.lockX;
-      if (!this.introCop || !this.enemies.includes(this.introCop)) {
-        const diff = CONST.DIFFICULTY[this.difficulty];
-        this.introCop = Entities.createEnemy('night_cop', 420, 405, diff);
-        this.enemies.push(this.introCop);
+      if (this.tutorialAfterIntro) {
+        this.tutorialAfterIntro = false;
+        this.startTutorial();
+        return;
       }
-      this._spawnFloatingText(this.player.x, this.player.y - 128, '¡POR FELICIA!', '#ff6eb4', 28);
+      this._beginLevel1CombatAfterTutorial();
     }
 
     _updateIntro(dt) {
@@ -758,6 +808,7 @@
       p.vx = p.facing * 590;
       p.vy = 0;
       audio.playDash();
+      Particles.spawnDust(p.x, p.y, 7, p.facing);
       Lighting.addTransientLight(p.x, p.y - 50, 140, 255, 210, 74, 0.9, 0.22);
       if (this.mode === 'tutorial') this._tutorialEvent('dodged');
     }
@@ -1115,10 +1166,26 @@
       if (this.mode === 'tutorial') this._tutorialEvent('grabbedAndThrew');
     }
 
-    _update(dt) {
+    _update(rawDt) {
+      let dt = rawDt;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer -= rawDt;
+        dt = rawDt * 0.28;
+      }
+      if (this.perfectDodgeFlash > 0) {
+        this.perfectDodgeFlash = Math.max(0, this.perfectDodgeFlash - rawDt);
+      }
+
       this.time += dt;
       Lighting.update(dt);
-      Achievements.update(dt, audio);
+      Particles.update(dt);
+      Achievements.update(rawDt, audio);
+
+      // Subtle atmospheric embers on High quality (extra fiery around Palipa & Felicia!)
+      if (Settings.data.graphics === 'high' && (this.mode === 'playing' || this.mode === 'tutorial') && Math.random() < rawDt * 5) {
+        const col = this.currentLevel.key === 'neon_club' ? '#ff69b4' : this.currentLevel.key === 'gamer_lair' ? '#38d9ff' : '#ffd24a';
+        Particles.spawnEmber(this.camX + Math.random() * CONST.WIDTH, 320 + Math.random() * 180, 12 + Math.random() * 90, col);
+      }
 
       if (this.mode === 'title' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'victory' || this.mode === 'levelclear') {
         return;
@@ -1348,7 +1415,17 @@
       const atk = specMap[p.attackType] || specMap.punch1;
 
       for (const e of this.enemies) {
-        if (e.state === 'dead' || e.state === 'down' || e.state === 'grabbed' || e.invulnTimer > 0) continue;
+        if (e.state === 'dead' || e.state === 'grabbed' || e.invulnTimer > 0) continue;
+        // Ground Stomp! Pressing Kick (S) near a downed enemy stomps them!
+        if (e.state === 'down') {
+          if (p.attackType === 'kick' && Math.abs(e.x - p.x) < 62 && Math.abs(e.y - p.y) < 36) {
+            Particles.spawnDust(e.x, e.y, 8, 0);
+            Particles.spawnHitSparks(e.x, e.y, 14, '#ff7b1c', 10);
+            this._damageEnemy(e, 16, p.facing * 90, false, true, false, 'stomp');
+            this._spawnFloatingText(e.x, e.y - 68, '¡PISOTÓN!', '#ffaa1d', 20);
+          }
+          continue;
+        }
         const dx = (e.x - p.x) * p.facing;
         const dy = Math.abs(e.y - p.y);
         if (dx >= -14 && dx <= atk.reach && dy <= CONST.Z_HIT_TOLERANCE) {
@@ -1398,6 +1475,7 @@
           e.shieldHp -= baseDmg * 1.25;
           audio.playShieldClang();
           this._spawnStarburst(e.x - e.facing * 20, e.y - 54, '#38d9ff');
+          Particles.spawnHitSparks(e.x - e.facing * 20, e.y, 54, '#38d9ff', 10);
           if (e.shieldHp <= 0) {
             e.shieldHp = 0;
             this._spawnFloatingText(e.x, e.y - 116, '¡ESCUDO ROTO!', '#38d9ff', 22);
@@ -1449,6 +1527,7 @@
       }
 
       this._spawnStarburst(e.x, e.y - e.z - 58, heavy ? '#ff9924' : '#ffe138');
+      Particles.spawnHitSparks(e.x, e.y, e.z + 58, heavy ? '#ff8c24' : '#ffe138', heavy ? 11 : 6);
 
       if (heavy) {
         audio.playPunch(true);
@@ -1509,10 +1588,18 @@
 
     _damagePlayer(dmg, kbX, knockdown) {
       const p = this.player;
-      // Clean Dodge detection!
+      // PERFECT DODGE! Slow-mo + cyan-gold screen flash + +25% HYPE!
       if (p.dashTimer > 0) {
         Achievements.recordDodge();
-        this._spawnFloatingText(p.x, p.y - 122, '¡ESQUIVADO!', '#53fc18', 18);
+        if (this.slowMoTimer <= 0) {
+          this.slowMoTimer = 0.24;
+          this.perfectDodgeFlash = 0.38;
+          p.hype = Math.min(p.maxHype, p.hype + 25);
+          audio.playPerfectDodge();
+          Particles.spawnPerfectDodgeBurst(p.x, p.y, p.z + 56);
+          Lighting.addTransientLight(p.x, p.y - 56, 260, 56, 217, 255, 1.3, 0.35);
+          this._spawnFloatingText(p.x, p.y - 134, '⚡ ¡ESQUIVE PERFECTO! +HYPE', '#38d9ff', 22);
+        }
         return;
       }
       if (p.invulnTimer > 0 || p.state === 'dead' || p.state === 'down') return;
@@ -1612,9 +1699,9 @@
           this.goPendingX = null;
 
           if (enc.isBoss) {
-            // Trigger Anime Pre-Boss VS Cutscene first!
+            // Trigger Anime Pre-Boss VS Cutscene + smooth crossfade into Boss Track!
             this.mode = 'boss_vs';
-            audio.startMusic('boss');
+            audio.startMusic(this.currentLevel.bossType || 'boss');
             audio.playBossRoar();
             BossCutscene.start(
               this.currentLevel.bossType,
@@ -2016,9 +2103,16 @@
               if (e.state === 'dead' || prop.hitIds.has(e.id)) continue;
               if (Math.abs(e.x - prop.x) < 44 && Math.abs(e.y - prop.y) < 38) {
                 prop.hitIds.add(e.id);
-                if (prop.sound === 'trash') audio.playTrashClang();
-                else if (prop.sound === 'glass') audio.playGlassBreak();
-                else audio.playWoodBreak();
+                if (prop.sound === 'trash') {
+                  audio.playTrashClang();
+                  Particles.spawnHitSparks(prop.x, prop.y, prop.z, '#d0e2ff', 10);
+                } else if (prop.sound === 'glass') {
+                  audio.playGlassBreak();
+                  Particles.spawnGlassShards(prop.x, prop.y, prop.z);
+                } else {
+                  audio.playWoodBreak();
+                  Particles.spawnWoodSplinters(prop.x, prop.y, prop.z);
+                }
                 this._damageEnemy(e, prop.dmg, Math.sign(prop.vx || 1) * prop.knockback, true, true, true, 'prop');
                 prop.durable--;
                 if (prop.durable <= 0) {
@@ -2045,15 +2139,18 @@
               prop.thrown = false;
               if (prop.sound === 'glass') {
                 audio.playGlassBreak();
+                Particles.spawnGlassShards(prop.x, prop.y, 12);
                 this.props.splice(i, 1);
               } else if (prop.sound === 'wood') {
                 audio.playWoodBreak();
+                Particles.spawnWoodSplinters(prop.x, prop.y, 16);
                 if (prop.mayDropFood && Math.random() < 0.65) {
                   this.props.push(Entities.createFood('pizza', prop.x, prop.y));
                 }
                 this.props.splice(i, 1);
               } else {
                 audio.playTrashClang();
+                Particles.spawnDust(prop.x, prop.y, 6, 0);
               }
             }
           }
@@ -2194,6 +2291,8 @@
         <div class="stat-box"><div class="stat-val">${this.koCount}</div><div class="stat-lbl">K.O.s</div></div>
         <div class="stat-box"><div class="stat-val">${this.maxComboHits}</div><div class="stat-lbl">Mejor Racha</div></div>
       `;
+      const credBtn = document.getElementById('btn-end-credits');
+      if (credBtn) credBtn.classList.toggle('hidden', !victory);
       this._showOverlay('overlay-end');
     }
 
@@ -2206,48 +2305,119 @@
       return this.currentLevel.zones[0].name;
     }
 
-    // Redesigned sleek neon-LED vibrating GO! arrow (vibrates continuously until player advances!)
+    // Street Fighter style BLAZING FIERY GO! Sign (animated flames + embers + Image 3 fiery typography!)
     _drawVibratingGoArrow(ctx) {
       if (this.goPendingX === null) return;
-      const vibX = Math.sin(this.time * 38) * 3.5 + Math.sin(this.time * 6) * 6;
-      const vibY = Math.cos(this.time * 44) * 1.8;
-      const pulse = 0.85 + Math.sin(this.time * 10) * 0.15;
+      const t = this.time;
+      const vibX = Math.sin(t * 42) * 3.5 + Math.sin(t * 7) * 7.5;
+      const vibY = Math.cos(t * 48) * 1.8;
+      const pulse = 0.96 + Math.sin(t * 12) * 0.06;
 
       ctx.save();
-      ctx.translate(CONST.WIDTH - 96 + vibX, 165 + vibY);
+      ctx.translate(CONST.WIDTH - 110 + vibX, 150 + vibY);
+      ctx.rotate(-0.06);
       ctx.scale(pulse, pulse);
 
-      ctx.shadowColor = '#ffd23f';
-      ctx.shadowBlur = 18;
-      const g = ctx.createLinearGradient(-56, -24, 58, 24);
-      g.addColorStop(0, '#ff5ca8');
-      g.addColorStop(0.5, '#ffd23f');
-      g.addColorStop(1, '#53fc18');
-
-      ctx.fillStyle = g;
-      ctx.strokeStyle = '#0c0816';
-      ctx.lineWidth = 4;
+      // Outer crimson/orange fire glow aura
+      const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, 96);
+      aura.addColorStop(0, 'rgba(255, 130, 20, 0.55)');
+      aura.addColorStop(0.55, 'rgba(255, 45, 18, 0.25)');
+      aura.addColorStop(1, 'rgba(255, 45, 18, 0)');
+      ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.moveTo(-54, -18);
-      ctx.lineTo(12, -18);
-      ctx.lineTo(12, -34);
-      ctx.lineTo(58, 0);
-      ctx.lineTo(12, 34);
-      ctx.lineTo(12, 18);
-      ctx.lineTo(-54, 18);
+      ctx.arc(0, 0, 96, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated licking outer crimson-orange flames wrapping the entire arrow edge!
+      const drawFlameLayer = (scaleOff, color, speed, amp) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        const pts = [
+          [-66, -24], [-42, -26], [-18, -26], [6, -26],
+          [8, -46], [34, -26], [76, 0], [34, 26], [8, 46],
+          [6, 26], [-18, 26], [-42, 26], [-66, 24], [-58, 0]
+        ];
+        pts.forEach(([px, py], i) => {
+          const wave = Math.sin(t * speed + i * 1.7) * amp;
+          const flickY = py < 0 ? py - scaleOff - Math.abs(wave) : py > 0 ? py + scaleOff * 0.65 + wave * 0.5 : py + wave * 0.4;
+          const flickX = px + Math.cos(t * (speed * 0.8) + i * 2.1) * (amp * 0.55) + (px > 40 ? scaleOff * 0.9 : px < -50 ? -scaleOff * 0.7 : 0);
+          if (i === 0) ctx.moveTo(flickX, flickY);
+          else ctx.lineTo(flickX, flickY);
+        });
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      // Dark outer comic flame outline + 3 blazing fire layers
+      drawFlameLayer(14, '#240706', 14, 7);
+      drawFlameLayer(10, '#e62214', 16, 7);
+      drawFlameLayer(5.5, '#ff7b14', 19, 5.5);
+      drawFlameLayer(2, '#ffd83b', 22, 3.5);
+
+      // Core aggressive Street Fighter Arrow body
+      const bodyGrad = ctx.createLinearGradient(0, -36, 0, 36);
+      bodyGrad.addColorStop(0, '#fff799');
+      bodyGrad.addColorStop(0.45, '#ffae1a');
+      bodyGrad.addColorStop(1, '#e83412');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#240706';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(-60, -21);
+      ctx.lineTo(10, -21);
+      ctx.lineTo(10, -39);
+      ctx.lineTo(68, 0);
+      ctx.lineTo(10, 39);
+      ctx.lineTo(10, 21);
+      ctx.lineTo(-60, 21);
+      ctx.lineTo(-50, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#0d0917';
-      ctx.font = '900 22px Impact, "Arial Black", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('GO!', -10, 8);
+      // Glossy top specular edge highlight
+      ctx.fillStyle = 'rgba(255, 255, 235, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(-53, -17);
+      ctx.lineTo(14, -17);
+      ctx.lineTo(14, -30);
+      ctx.lineTo(54, -2);
+      ctx.lineTo(12, -8);
+      ctx.lineTo(-51, -8);
+      ctx.closePath();
+      ctx.fill();
 
-      ctx.font = '900 10px "Trebuchet MS", sans-serif';
-      ctx.fillStyle = '#fff3cf';
-      ctx.fillText('AVANZA ▸', -4, 46);
+      // Image-3 Style Bold Double-Outlined "GO!" Lettering
+      ctx.font = '900 36px "Lilita One", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      // Outer fiery-brown double contour
+      ctx.strokeStyle = '#240706';
+      ctx.lineWidth = 10;
+      ctx.strokeText('GO!', -6, 12);
+      ctx.strokeStyle = '#8a140c';
+      ctx.lineWidth = 5;
+      ctx.strokeText('GO!', -6, 12);
+      // Warm yellow-to-orange fiery fill
+      const txtGrad = ctx.createLinearGradient(0, -18, 0, 14);
+      txtGrad.addColorStop(0, '#ffffff');
+      txtGrad.addColorStop(0.35, '#fff066');
+      txtGrad.addColorStop(1, '#ff7b14');
+      ctx.fillStyle = txtGrad;
+      ctx.fillText('GO!', -6, 12);
+
+      // Flying ember sparks!
+      for (let i = 0; i < 7; i++) {
+        const phase = (t * 2.4 + i * 0.43) % 1;
+        const ex = -45 + i * 19 + Math.sin(t * 10 + i) * 6;
+        const ey = -22 - phase * 38;
+        ctx.fillStyle = phase < 0.5 ? '#fff380' : '#ff6b14';
+        ctx.globalAlpha = 1 - phase;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 3 * (1 - phase * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
     }
 
@@ -2263,14 +2433,18 @@
 
       Sprites.drawHoboPortrait(ctx, 44, 44, p.hp / p.maxHp, p.hitFlash > 0, hudFace);
 
-      // Name & Health Bar
-      ctx.font = '900 17px Impact, "Arial Black", sans-serif';
-      ctx.strokeStyle = '#0c0816';
-      ctx.lineWidth = 4;
+      // Name & Health Bar (Lilita One fiery arcade typography!)
+      ctx.font = '900 20px "Lilita One", Impact, sans-serif';
+      ctx.strokeStyle = '#220806';
+      ctx.lineWidth = 5;
       ctx.textAlign = 'left';
       const label = this.cheats.godMode ? 'BIG DADDY (INMORTAL)' : 'BIG DADDY';
       ctx.strokeText(label, 84, 24);
-      ctx.fillStyle = '#ffd23f';
+      const nameGrad = ctx.createLinearGradient(84, 6, 84, 26);
+      nameGrad.addColorStop(0, '#fff58a');
+      nameGrad.addColorStop(0.55, '#ffaa1d');
+      nameGrad.addColorStop(1, '#ff5514');
+      ctx.fillStyle = nameGrad;
       ctx.fillText(label, 84, 24);
 
       const bx = 84;
@@ -2353,15 +2527,17 @@
         });
       }
 
-      // Top-right: Combos + Style Rank & Hit Streak
-      ctx.textAlign = 'right';
-      ctx.font = '900 14px Impact, sans-serif';
-      ctx.strokeStyle = '#0c0816';
-      ctx.lineWidth = 4;
-      const cText = `COMBOS: ${this.unlockedCombos.size}/${COMBOS.length} (${Settings.getLabel('pause')}: VER)`;
-      ctx.strokeText(cText, CONST.WIDTH - 16, 26);
-      ctx.fillStyle = '#53fc18';
-      ctx.fillText(cText, CONST.WIDTH - 16, 26);
+      // Top-right: Combos + Style Rank & Hit Streak (hidden during tutorial so Skip Tutorial button never overlaps!)
+      if (this.mode !== 'tutorial') {
+        ctx.textAlign = 'right';
+        ctx.font = '900 14px Impact, sans-serif';
+        ctx.strokeStyle = '#0c0816';
+        ctx.lineWidth = 4;
+        const cText = `COMBOS: ${this.unlockedCombos.size}/${COMBOS.length} (${Settings.getLabel('pause')}: VER)`;
+        ctx.strokeText(cText, CONST.WIDTH - 16, 26);
+        ctx.fillStyle = '#53fc18';
+        ctx.fillText(cText, CONST.WIDTH - 16, 26);
+      }
 
       if (this.hitCounter >= 2) {
         const pulse = 1 + Math.sin(this.time * 18) * 0.05;
@@ -2446,7 +2622,7 @@
         ctx.fillText('Pulsa ENTER o ESPACIO para saltar la intro', CONST.WIDTH / 2, CONST.HEIGHT - 16);
       }
 
-      Tutorial.draw(ctx, Settings);
+      Tutorial.draw(ctx, Settings, this.time);
       Achievements.draw(ctx, CONST.WIDTH);
       ctx.restore();
     }
@@ -2491,6 +2667,10 @@
       const ctx = this.ctx;
       const quality = Settings.data.graphics;
       const levelLights = this.currentLevel.lights;
+      // Full HD 1920x1080 backing resolution mapped cleanly to 960x540 logical space!
+      const scaleX = this.canvas.width / CONST.WIDTH;
+      const scaleY = this.canvas.height / CONST.HEIGHT;
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       ctx.clearRect(0, 0, CONST.WIDTH, CONST.HEIGHT);
 
       ctx.save();
@@ -2546,13 +2726,14 @@
       }
 
       for (const f of this.fx) Sprites.drawStarburst(ctx, f);
+      Particles.draw(ctx);
       for (const t of this.texts) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, t.life / 0.35);
-        ctx.font = `900 ${t.size}px Impact, "Arial Black", sans-serif`;
+        ctx.font = `900 ${t.size}px "Lilita One", Impact, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.strokeStyle = '#0c0816';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#220806';
+        ctx.lineWidth = 6;
         ctx.strokeText(t.text, t.x, t.y);
         ctx.fillStyle = t.color;
         ctx.fillText(t.text, t.x, t.y);
@@ -2563,8 +2744,25 @@
       // 3. Vice Night Lighting Pass (2010 Yellow LED cones + RGB Gamer spill + Pink Ero-Me + Vignette)
       Lighting.drawWorldLighting(ctx, this.camX, levelLights, this.time, quality, this.currentLevel.key);
 
-      // 4. Foreground Parallax Depth Silhouettes
+      // 4. Foreground Parallax Depth Silhouettes & Perfect Dodge Screen-Edge Flash
       World.drawForeground(ctx, this.camX, quality);
+      if (this.perfectDodgeFlash > 0) {
+        ctx.save();
+        const fAlpha = Math.min(0.42, this.perfectDodgeFlash * 1.1);
+        const edgeGrad = ctx.createRadialGradient(
+          CONST.WIDTH / 2,
+          CONST.HEIGHT / 2,
+          CONST.WIDTH * 0.30,
+          CONST.WIDTH / 2,
+          CONST.HEIGHT / 2,
+          CONST.WIDTH * 0.65
+        );
+        edgeGrad.addColorStop(0, 'rgba(56, 217, 255, 0)');
+        edgeGrad.addColorStop(1, `rgba(56, 217, 255, ${fAlpha.toFixed(2)})`);
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(0, 0, CONST.WIDTH, CONST.HEIGHT);
+        ctx.restore();
+      }
 
       // 5. Speech, Cut-ins, Anime Boss VS Cutscene & HUD
       this._drawSpeechBubble(ctx);

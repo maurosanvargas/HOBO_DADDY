@@ -89,37 +89,33 @@
     }
   }
 
-  function drawBrickWall(ctx, x, y, w, h, baseColor) {
-    ctx.fillStyle = baseColor;
+  function drawBrickWall(ctx, x, y, w, h, baseColor, texKey) {
+    const Textures = window.HoboGame.Textures;
+    const pat = Textures && Textures.get(texKey || 'brick_alley');
+    ctx.fillStyle = pat || baseColor;
     ctx.fillRect(x, y, w, h);
+
     // Top roof cornice for 2.5D depth
-    ctx.fillStyle = '#1b1626';
+    ctx.fillStyle = '#191426';
     ctx.fillRect(x - 4, y - 10, w + 8, 12);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.strokeRect(x - 4, y - 10, w + 8, 12);
+    ctx.fillStyle = 'rgba(255, 224, 180, 0.12)';
+    ctx.fillRect(x - 2, y - 9, w + 4, 2.5);
 
-    ctx.strokeStyle = 'rgba(8, 6, 14, 0.38)';
-    ctx.lineWidth = 1.8;
-    for (let row = 0; row < h; row += 20) {
-      ctx.beginPath();
-      ctx.moveTo(x, y + row);
-      ctx.lineTo(x + w, y + row);
-      ctx.stroke();
-      const offset = (Math.floor(row / 20) % 2) * 24;
-      for (let col = offset; col < w; col += 48) {
-        ctx.beginPath();
-        ctx.moveTo(x + col, y + row);
-        ctx.lineTo(x + col, y + Math.min(h, row + 20));
-        ctx.stroke();
-      }
-    }
-    // Lower damp base gradient
-    const damp = ctx.createLinearGradient(x, y + h - 50, x, y + h);
+    // Lower damp base gradient + top roof overhang shadow
+    const topShad = ctx.createLinearGradient(x, y, x, y + 26);
+    topShad.addColorStop(0, 'rgba(5, 3, 12, 0.55)');
+    topShad.addColorStop(1, 'rgba(5, 3, 12, 0)');
+    ctx.fillStyle = topShad;
+    ctx.fillRect(x, y, w, 26);
+
+    const damp = ctx.createLinearGradient(x, y + h - 55, x, y + h);
     damp.addColorStop(0, 'rgba(0,0,0,0)');
-    damp.addColorStop(1, 'rgba(8, 6, 16, 0.45)');
+    damp.addColorStop(1, 'rgba(7, 5, 16, 0.52)');
     ctx.fillStyle = damp;
-    ctx.fillRect(x, y + h - 50, w, 50);
+    ctx.fillRect(x, y + h - 55, w, 55);
 
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
@@ -465,8 +461,8 @@
 
     // Zone 1A: Callejón del Basurero (0..980)
     if (viewL < 1050 && viewR > -50) {
-      drawBrickWall(ctx, 0, 76, 590, 210, '#4d2b30');
-      drawBrickWall(ctx, 590, 92, 390, 194, '#3d2533');
+      drawBrickWall(ctx, 0, 76, 590, 210, '#4d2b30', 'brick_alley');
+      drawBrickWall(ctx, 590, 92, 390, 194, '#3d2533', 'brick_dark');
 
       // Graffiti: BIG DADDY + ♥ FELICIA SMOKE ♥
       ctx.save();
@@ -490,16 +486,13 @@
 
       // Poster "Ero-Me" on brick wall
       drawEroMePoster(ctx, 825, 172, time);
-
-      // Volumetric 2.5D Initial Dumpster!
-      drawVolumetricDumpster(ctx, 26, 268, time);
     }
 
     // Zone 1B: Avenida Kick & Ero-Me + Local Gamer RGB (980..2420)
     if (viewL < 2500 && viewR > 920) {
       drawViceShop(ctx, 980, 240, '#30253d', 'BAR VICE 24H', '#ffd24a');
       drawGamerShop(ctx, 1230, time); // Local Gamer RGB right next to LED lamp at x=1520!
-      drawBrickWall(ctx, 1525, 78, 520, 208, '#38243a');
+      drawBrickWall(ctx, 1525, 78, 520, 208, '#38243a', 'brick_dark');
       // Big glowing Pink Heart with "Ero-Me" inside!
       drawEroMeHeart(ctx, 1920, 172, time, 1.25);
       drawEroMePoster(ctx, 1665, 162, time);
@@ -555,7 +548,7 @@
 
     // Zone 2A: Entrada Club Ero-Me (0..1080)
     if (viewL < 1150 && viewR > -50) {
-      drawBrickWall(ctx, 0, 74, 1080, 212, '#281736');
+      drawBrickWall(ctx, 0, 74, 1080, 212, '#281736', 'brick_dark');
       // Giant Club Ero-Me Entrance
       ctx.fillStyle = '#140a21';
       ctx.strokeStyle = '#ff5ca8';
@@ -624,25 +617,17 @@
 
     // Zone 3A: Pasaje Nocturno LED (0..1050)
     if (viewL < 1120 && viewR > -50) {
-      drawBrickWall(ctx, 0, 76, 1050, 210, '#1e2036');
+      drawBrickWall(ctx, 0, 76, 1050, 210, '#1e2036', 'brick_studio');
       drawKickSign(ctx, 760, 164, time, 1.2);
       drawEroMePoster(ctx, 480, 166, time);
     }
 
     // Zone 3B & 3C: Sala de Setups & Set San Andreas del Profesor Ghibli (1050..3950)
     if (viewL < 4000 && viewR > 980) {
-      // Studio acoustic wall
-      ctx.fillStyle = '#14172b';
+      // Pre-baked 3D Studio Acoustic Foam Pattern!
+      const Textures = window.HoboGame.Textures;
+      ctx.fillStyle = (Textures && Textures.get('acoustic_foam')) || '#14172b';
       ctx.fillRect(1050, 68, 2900, 218);
-
-      // Acoustic foam panels
-      ctx.strokeStyle = '#242b4a';
-      ctx.lineWidth = 2;
-      for (let ax = 1090; ax < 3900; ax += 90) {
-        ctx.fillStyle = '#1b203a';
-        ctx.fillRect(ax, 92, 74, 74);
-        ctx.strokeRect(ax, 92, 74, 74);
-      }
 
       // Glowing server racks & RGB setups
       const hue = Math.floor((time * 60) % 360);
@@ -702,20 +687,18 @@
   }
 
   function drawWalkableFloor(ctx, camX, time, levelKey) {
+    const Textures = window.HoboGame.Textures;
     const startX = Math.floor(camX / 120) * 120 - 120;
     const endX = camX + 1140;
 
     if (levelKey === 'neon_club') {
-      // Wide reflective dark club dancefloor (y: 284..540)
-      const fGrad = ctx.createLinearGradient(0, 284, 0, 540);
-      fGrad.addColorStop(0, '#221538');
-      fGrad.addColorStop(1, '#120a21');
-      ctx.fillStyle = fGrad;
+      // Pre-baked glossy dark club tile pattern!
+      ctx.fillStyle = (Textures && Textures.get('club_floor')) || '#1c1030';
       ctx.fillRect(startX, 284, endX - startX, 256);
 
       // Perspective neon tile grid
-      ctx.strokeStyle = 'rgba(255, 92, 168, 0.22)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 92, 168, 0.24)';
+      ctx.lineWidth = 1.8;
       for (let gx = startX; gx < endX; gx += 110) {
         ctx.beginPath();
         ctx.moveTo(gx, 284);
@@ -729,15 +712,12 @@
         ctx.stroke();
       });
     } else if (levelKey === 'gamer_lair') {
-      // Sleek dark studio epoxy floor with RGB trim line
-      const fGrad = ctx.createLinearGradient(0, 284, 0, 540);
-      fGrad.addColorStop(0, '#1e243b');
-      fGrad.addColorStop(1, '#101424');
-      ctx.fillStyle = fGrad;
+      // Pre-baked dark brushed epoxy studio floor pattern!
+      ctx.fillStyle = (Textures && Textures.get('gamer_floor')) || '#161b30';
       ctx.fillRect(startX, 284, endX - startX, 256);
 
-      ctx.strokeStyle = 'rgba(56, 217, 255, 0.22)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(56, 217, 255, 0.2)';
+      ctx.lineWidth = 1.8;
       for (let gx = startX; gx < endX; gx += 130) {
         ctx.beginPath();
         ctx.moveTo(gx, 284);
@@ -747,16 +727,20 @@
       ctx.fillStyle = '#38d9ff';
       ctx.fillRect(startX, 284, endX - startX, 4);
     } else {
-      // Vice Night Wide Sidewalk + Wet Asphalt Street (y: 284..540)
-      const swGrad = ctx.createLinearGradient(0, 284, 0, 442);
-      swGrad.addColorStop(0, '#444152');
-      swGrad.addColorStop(1, '#312e3d');
-      ctx.fillStyle = swGrad;
+      // Pre-baked porous concrete sidewalk + wet granular asphalt!
+      ctx.fillStyle = (Textures && Textures.get('concrete')) || '#3b374a';
+      ctx.fillRect(startX, 284, endX - startX, 158);
+      // Soft depth shading gradient over concrete
+      const swDepth = ctx.createLinearGradient(0, 284, 0, 442);
+      swDepth.addColorStop(0, 'rgba(8, 5, 18, 0.28)');
+      swDepth.addColorStop(0.2, 'rgba(0, 0, 0, 0)');
+      swDepth.addColorStop(1, 'rgba(8, 5, 18, 0.24)');
+      ctx.fillStyle = swDepth;
       ctx.fillRect(startX, 284, endX - startX, 158);
 
-      // Perspective sidewalk slabs
-      ctx.strokeStyle = 'rgba(10, 8, 18, 0.42)';
-      ctx.lineWidth = 2.4;
+      // Perspective sidewalk expansion joints
+      ctx.strokeStyle = 'rgba(10, 8, 18, 0.45)';
+      ctx.lineWidth = 2.2;
       for (let sx = startX; sx < endX; sx += 120) {
         ctx.beginPath();
         ctx.moveTo(sx, 284);
@@ -764,14 +748,14 @@
         ctx.stroke();
       }
 
-      // 2.5D Curb with bevel highlight
-      ctx.fillStyle = '#534e63';
+      // 2.5D Curb with crisp light bevel
+      ctx.fillStyle = '#5e5870';
       ctx.fillRect(startX, 438, endX - startX, 5);
-      ctx.fillStyle = '#242130';
+      ctx.fillStyle = '#221f2e';
       ctx.fillRect(startX, 443, endX - startX, 10);
 
-      // Dark wet asphalt
-      ctx.fillStyle = '#1b1b26';
+      // Pre-baked wet granular night asphalt!
+      ctx.fillStyle = (Textures && Textures.get('asphalt')) || '#181824';
       ctx.fillRect(startX, 453, endX - startX, 87);
 
       // Dashed amber road markings
@@ -780,12 +764,12 @@
         ctx.fillRect(rx, 502, 74, 7);
       }
 
-      // Reflective neon puddles on asphalt!
+      // Reflective neon puddles on wet asphalt
       for (let px = Math.floor(camX / 420) * 420; px < endX; px += 420) {
         const isPink = (px / 420) % 2 === 0;
-        ctx.fillStyle = isPink ? 'rgba(255, 86, 172, 0.16)' : 'rgba(255, 206, 84, 0.14)';
+        ctx.fillStyle = isPink ? 'rgba(255, 86, 172, 0.18)' : 'rgba(255, 206, 84, 0.16)';
         ctx.beginPath();
-        ctx.ellipse(px + 120, 480, 56, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + 120, 480, 58, 12, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -820,6 +804,7 @@
 
   window.HoboGame.World = {
     draw(ctx, camX, time, levelKey) {
+      if (window.HoboGame.Textures) window.HoboGame.Textures.init(ctx);
       const key = levelKey || 'vice_street';
       drawViceNightSky(ctx, camX, time, key);
       ctx.save();
@@ -828,6 +813,10 @@
       else if (key === 'gamer_lair') drawLevel3Backdrop(ctx, camX, time);
       else drawLevel1Backdrop(ctx, camX, time);
       drawWalkableFloor(ctx, camX, time, key);
+      // Draw initial 2.5D volumetric dumpster ON TOP of the sidewalk (never buried underneath it!)
+      if (key === 'vice_street' && camX < 420) {
+        drawVolumetricDumpster(ctx, 28, 280, time);
+      }
       ctx.restore();
     },
     drawForeground

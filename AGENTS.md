@@ -20,17 +20,20 @@ Si el usuario que interactúa contigo se identifica como **"dinero joven"** o **
      1. `src/constants.js`
      2. `src/settings.js`
      3. `src/achievements.js`
-     4. `src/audio.js`
-     5. `src/combos.js`
-     6. `src/levels.js`
-     7. `src/lighting.js`
-     8. `src/assets.js`
-     9. `src/world.js`
-     10. `src/sprites.js`
-     11. `src/entities.js`
-     12. `src/cutscenes.js`
-     13. `src/tutorial.js`
-     14. `src/engine.js`
+     4. `assets/music/tracks.js` *(Plug & Play de música FL Studio `.mp3`/`.ogg`)*
+     5. `src/audio.js`
+     6. `src/combos.js`
+     7. `src/levels.js`
+     8. `src/textures.js` *(texturas pre-horneadas `CanvasPattern`)*
+     9. `src/particles.js` *(partículas físicas 2.5D)*
+     10. `src/lighting.js`
+     11. `src/assets.js`
+     12. `src/world.js`
+     13. `src/sprites.js`
+     14. `src/entities.js`
+     15. `src/cutscenes.js`
+     16. `src/tutorial.js`
+     17. `src/engine.js`
 
 2. **Motor de Iluminación Vice (`src/lighting.js`):**
    - Todas las luces del escenario (farolas LED amarillas 2010 `street_led`, locales gamer `gamer_rgb`, neones `neon_pink`, letreros `kick_green`, fuego temporal) se registran por nivel en `src/levels.js`.

@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BIG DADDY: La Pelea por Felicia (Edición Vice Nocturna)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -24,7 +27,8 @@
     </header>
 
     <main id="stage-wrap">
-      <canvas id="game-canvas" width="960" height="540"></canvas>
+      <canvas id="game-canvas" width="1920" height="1080"></canvas>
+      <button id="btn-skip-tut-canvas" class="canvas-skip-btn hidden" title="Saltar Tutorial (Tab)">⏭ SALTAR TUTORIAL</button>
 
       <!-- Title Overlay -->
       <div id="overlay-title" class="overlay visible">
@@ -60,6 +64,7 @@
               <button id="btn-options" class="btn-secondary">⚙ OPCIONES</button>
               <button id="btn-achievements" class="btn-secondary">🏆 LOGROS</button>
               <button id="btn-cheats" class="btn-secondary">🔑 CLAVES</button>
+              <button id="btn-credits" class="btn-secondary">🎬 CRÉDITOS</button>
             </div>
           </div>
 
@@ -178,8 +183,38 @@
           <p id="end-subtitle" class="end-subtitle">La noche Vice te tumbó...</p>
           <div id="end-stats" class="end-stats"></div>
           <div class="pause-actions">
+            <button id="btn-end-credits" class="btn-secondary pink-btn hidden">🎬 VER CRÉDITOS</button>
             <button id="btn-end-retry" class="btn-primary">REINTENTAR</button>
             <button id="btn-end-menu" class="btn-secondary">MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Produced Vice Night Credits Modal -->
+      <div id="overlay-credits" class="overlay">
+        <div class="modal-box credits-box">
+          <div class="stamp">PRODUCCIÓN ORIGINAL · EDICIÓN VICE</div>
+          <h2>🎬 CRÉDITOS OFICIALES</h2>
+          <div class="credits-hero-star">
+            <div class="credit-role">★ LA ESTRELLA PROTAGONISTA ★</div>
+            <div class="credit-star-name">BIG DADDY</div>
+          </div>
+          <div class="credits-grid">
+            <div class="credit-card">
+              <span class="credit-role">DIRECCIÓN, CÓDIGO &amp; PRODUCCIÓN</span>
+              <span class="credit-name">SANTIAGOSCU</span>
+            </div>
+            <div class="credit-card">
+              <span class="credit-role">MÚSICA FL STUDIO &amp; CO-PRODUCCIÓN VIP</span>
+              <span class="credit-name">DINERO JOVEN</span>
+            </div>
+          </div>
+          <p class="credits-footnote">
+            Jefes Invitados: <b>PALIPA</b> · <b>FELICIA SMOKE</b> · <b>PROFESOR GHIBLI</b><br />
+            Hecho con puro cariño nocturno, luces LED 2010 y sueños con Felicia Smoke.
+          </p>
+          <div class="pause-actions">
+            <button id="btn-close-credits" class="btn-primary">VOLVER AL MENÚ</button>
           </div>
         </div>
       </div>
@@ -194,9 +229,12 @@
   <script src="src/constants.js"></script>
   <script src="src/settings.js"></script>
   <script src="src/achievements.js"></script>
+  <script src="assets/music/tracks.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/combos.js"></script>
   <script src="src/levels.js"></script>
+  <script src="src/textures.js"></script>
+  <script src="src/particles.js"></script>
   <script src="src/lighting.js"></script>
   <script src="src/assets.js"></script>
   <script src="src/world.js"></script>

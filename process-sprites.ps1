@@ -1,10 +1,14 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $rawDir = Join-Path $projectRoot "assets\raw"
 $framesDir = Join-Path $projectRoot "assets\frames"
+$bossesDir = Join-Path $projectRoot "assets\bosses"
+$vsDir = Join-Path $projectRoot "assets\vs"
 
 New-Item -ItemType Directory -Force -Path $rawDir | Out-Null
 New-Item -ItemType Directory -Force -Path $framesDir | Out-Null
+New-Item -ItemType Directory -Force -Path $bossesDir | Out-Null
+New-Item -ItemType Directory -Force -Path $vsDir | Out-Null
 
 $csharp = @"
 using System;
@@ -44,10 +48,10 @@ public class SpriteProcessor {
                     int g2 = px[idx + 1];
                     int r = px[idx + 2];
                     int m = Math.Min(r, b) - g2;
-                    return (m > 38 && r > 110 && b > 110);
+                    return (m > 48 && r > 130 && b > 130 && g2 < 125);
                 };
 
-                // Seed borders
+                // Seed cell borders
                 for (int x = 0; x < cellW; x++) {
                     if (isMagenta(x, 0)) { isBg[x, 0] = true; q.Enqueue(x); }
                     if (isMagenta(x, cellH - 1)) { isBg[x, cellH - 1] = true; q.Enqueue((cellH - 1) * cellW + x); }
@@ -57,14 +61,14 @@ public class SpriteProcessor {
                     if (isMagenta(cellW - 1, y) && !isBg[cellW - 1, y]) { isBg[cellW - 1, y] = true; q.Enqueue(y * cellW + (cellW - 1)); }
                 }
 
-                // Also seed strong interior magenta pockets (between legs / arms)
+                // Seed pure-magenta enclosed pockets (between legs / arms / chair spokes) without touching pastel pinks
                 for (int y = 2; y < cellH - 2; y++) {
                     for (int x = 2; x < cellW - 2; x++) {
                         if (isBg[x, y]) continue;
                         int idx = y * stride + x * 4;
                         int b = px[idx], g2 = px[idx + 1], r = px[idx + 2];
                         int m = Math.Min(r, b) - g2;
-                        if (m > 80 && r > 175 && b > 175 && g2 < 105) {
+                        if (m > 95 && r > 185 && b > 185 && g2 < 92) {
                             isBg[x, y] = true;
                             q.Enqueue(y * cellW + x);
                         }
@@ -100,7 +104,7 @@ public class SpriteProcessor {
                     }
                 }
 
-                // 2-pass anti-fringe despill on pixels adjacent to transparent background
+                // 2-pass anti-fringe despill on edge pixels touching transparent background
                 for (int pass = 0; pass < 2; pass++) {
                     List<int> toClear = new List<int>();
                     for (int y = 1; y < cellH - 1; y++) {
@@ -118,9 +122,8 @@ public class SpriteProcessor {
                             int g2 = px[idx + 1];
                             int r = px[idx + 2];
                             int m = Math.Min(r, b) - g2;
-                            if (m > 22) {
-                                // Pure pink fringe pixel -> knock out or feather
-                                if (pass == 0 && m > 30) {
+                            if (m > 26) {
+                                if (pass == 0 && m > 36) {
                                     toClear.Add(idx);
                                 } else {
                                     int avg = Math.Max(0, g2);
@@ -128,8 +131,7 @@ public class SpriteProcessor {
                                     px[idx + 2] = (byte)Math.Min(r, avg + 8);
                                     px[idx + 3] = (byte)Math.Max(0, 255 - m * 3);
                                 }
-                            } else if (m > 10) {
-                                // Subtle magenta tint on outline -> neutralize toward dark neutral
+                            } else if (m > 12) {
                                 px[idx] = (byte)Math.Min(b, g2 + 8);
                                 px[idx + 2] = (byte)Math.Min(r, g2 + 8);
                             }
@@ -140,7 +142,7 @@ public class SpriteProcessor {
                     }
                 }
 
-                // Compute tight bounding box
+                // Tight bounding box
                 int minX = cellW, minY = cellH, maxX = -1, maxY = -1;
                 for (int y = 0; y < cellH; y++) {
                     for (int x = 0; x < cellW; x++) {
@@ -160,7 +162,6 @@ public class SpriteProcessor {
                     throw new Exception("Empty cell after chroma key: " + outPath);
                 }
 
-                // Add tiny 2px pad inside crop
                 minX = Math.Max(0, minX - 2);
                 minY = Math.Max(0, minY - 2);
                 maxX = Math.Min(cellW - 1, maxX + 2);
@@ -194,56 +195,102 @@ public class SpriteProcessor {
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies System.Drawing
 
 $jobs = @(
-  @{ name = "idle";          sheet = "hero_action_sheet.jpg"; col = 0; row = 0; maxW = 190; maxH = 165 },
-  @{ name = "walk";          sheet = "hero_action_sheet.jpg"; col = 1; row = 0; maxW = 190; maxH = 165 },
-  @{ name = "punch";         sheet = "hero_action_sheet.jpg"; col = 0; row = 1; maxW = 225; maxH = 165 },
-  @{ name = "kick";          sheet = "hero_action_sheet.jpg"; col = 1; row = 1; maxW = 225; maxH = 165 },
-  @{ name = "hurt";          sheet = "hero_action_sheet.jpg"; col = 2; row = 1; maxW = 205; maxH = 165 },
+  # Big Daddy Core (existing 17)
+  @{ key = "idle";          dir = $framesDir; rel = "assets/frames/idle.png";          sheet = "hero_action_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
+  @{ key = "walk";          dir = $framesDir; rel = "assets/frames/walk.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
+  @{ key = "punch";         dir = $framesDir; rel = "assets/frames/punch.png";         sheet = "hero_action_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 225; maxH = 165 },
+  @{ key = "kick";          dir = $framesDir; rel = "assets/frames/kick.png";          sheet = "hero_action_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 225; maxH = 165 },
+  @{ key = "hurt";          dir = $framesDir; rel = "assets/frames/hurt.png";          sheet = "hero_action_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 205; maxH = 165 },
 
-  @{ name = "burp";          sheet = "hero_combos_sheet.jpg"; col = 0; row = 0; maxW = 195; maxH = 165 },
-  @{ name = "booger";        sheet = "hero_combos_sheet.jpg"; col = 1; row = 0; maxW = 185; maxH = 165 },
-  @{ name = "fart";          sheet = "hero_combos_sheet.jpg"; col = 2; row = 0; maxW = 190; maxH = 165 },
-  @{ name = "belly";         sheet = "hero_combos_sheet.jpg"; col = 0; row = 1; maxW = 215; maxH = 130 },
-  @{ name = "puke";          sheet = "hero_combos_sheet.jpg"; col = 1; row = 1; maxW = 195; maxH = 165 },
-  @{ name = "sleep";         sheet = "hero_combos_sheet.jpg"; col = 2; row = 1; maxW = 210; maxH = 110 },
+  @{ key = "burp";          dir = $framesDir; rel = "assets/frames/burp.png";          sheet = "hero_combos_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 195; maxH = 165 },
+  @{ key = "booger";        dir = $framesDir; rel = "assets/frames/booger.png";        sheet = "hero_combos_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 185; maxH = 165 },
+  @{ key = "fart";          dir = $framesDir; rel = "assets/frames/fart.png";          sheet = "hero_combos_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
+  @{ key = "belly";         dir = $framesDir; rel = "assets/frames/belly.png";         sheet = "hero_combos_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 130 },
+  @{ key = "puke";          dir = $framesDir; rel = "assets/frames/puke.png";          sheet = "hero_combos_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 195; maxH = 165 },
+  @{ key = "sleep";         dir = $framesDir; rel = "assets/frames/sleep.png";         sheet = "hero_combos_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 210; maxH = 110 },
 
-  @{ name = "face_normal";   sheet = "hero_faces_sheet.jpg";  col = 0; row = 0; maxW = 128; maxH = 128 },
-  @{ name = "face_angry";    sheet = "hero_faces_sheet.jpg";  col = 1; row = 0; maxW = 128; maxH = 128 },
-  @{ name = "face_hurt";     sheet = "hero_faces_sheet.jpg";  col = 2; row = 0; maxW = 128; maxH = 128 },
-  @{ name = "face_burp";     sheet = "hero_faces_sheet.jpg";  col = 0; row = 1; maxW = 128; maxH = 128 },
-  @{ name = "face_smug";     sheet = "hero_faces_sheet.jpg";  col = 1; row = 1; maxW = 128; maxH = 128 },
-  @{ name = "face_ultimate"; sheet = "hero_faces_sheet.jpg";  col = 2; row = 1; maxW = 128; maxH = 128 }
+  @{ key = "face_normal";   dir = $framesDir; rel = "assets/frames/face_normal.png";   sheet = "hero_faces_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+  @{ key = "face_angry";    dir = $framesDir; rel = "assets/frames/face_angry.png";    sheet = "hero_faces_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+  @{ key = "face_hurt";     dir = $framesDir; rel = "assets/frames/face_hurt.png";     sheet = "hero_faces_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+  @{ key = "face_burp";     dir = $framesDir; rel = "assets/frames/face_burp.png";     sheet = "hero_faces_sheet.jpg";  col = 0; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+  @{ key = "face_smug";     dir = $framesDir; rel = "assets/frames/face_smug.png";     sheet = "hero_faces_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+  @{ key = "face_ultimate"; dir = $framesDir; rel = "assets/frames/face_ultimate.png"; sheet = "hero_faces_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
+
+  # Big Daddy Extra 6
+  @{ key = "walk2";         dir = $framesDir; rel = "assets/frames/walk2.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 190; maxH = 165 },
+  @{ key = "jump";          dir = $framesDir; rel = "assets/frames/jump.png";          sheet = "hero_extra_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 165 },
+  @{ key = "dash";          dir = $framesDir; rel = "assets/frames/dash.png";          sheet = "hero_extra_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 215; maxH = 155 },
+  @{ key = "carry";         dir = $framesDir; rel = "assets/frames/carry.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 1; cols = 3; rows = 2; maxW = 190; maxH = 172 },
+  @{ key = "uppercut";      dir = $framesDir; rel = "assets/frames/uppercut.png";      sheet = "hero_extra_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 205; maxH = 178 },
+  @{ key = "victory";       dir = $framesDir; rel = "assets/frames/victory.png";       sheet = "hero_extra_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 195; maxH = 178 },
+
+  # Boss 1: PALIPA (6)
+  @{ key = "palipa_idle";   dir = $bossesDir; rel = "assets/bosses/palipa_idle.png";   sheet = "boss_palipa_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
+  @{ key = "palipa_walk";   dir = $bossesDir; rel = "assets/bosses/palipa_walk.png";   sheet = "boss_palipa_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
+  @{ key = "palipa_shoot";  dir = $bossesDir; rel = "assets/bosses/palipa_shoot.png";  sheet = "boss_palipa_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 260; maxH = 210 },
+  @{ key = "palipa_dash";   dir = $bossesDir; rel = "assets/bosses/palipa_dash.png";   sheet = "boss_palipa_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 260; maxH = 205 },
+  @{ key = "palipa_hurt";   dir = $bossesDir; rel = "assets/bosses/palipa_hurt.png";   sheet = "boss_palipa_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 205 },
+  @{ key = "palipa_down";   dir = $bossesDir; rel = "assets/bosses/palipa_down.png";   sheet = "boss_palipa_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 245; maxH = 135 },
+
+  # Boss 2: FELICIA SMOKE (6)
+  @{ key = "felicia_idle";  dir = $bossesDir; rel = "assets/bosses/felicia_idle.png";  sheet = "boss_felicia_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
+  @{ key = "felicia_walk";  dir = $bossesDir; rel = "assets/bosses/felicia_walk.png";  sheet = "boss_felicia_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
+  @{ key = "felicia_shoot"; dir = $bossesDir; rel = "assets/bosses/felicia_shoot.png"; sheet = "boss_felicia_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 260; maxH = 210 },
+  @{ key = "felicia_jump";  dir = $bossesDir; rel = "assets/bosses/felicia_jump.png";  sheet = "boss_felicia_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 250; maxH = 215 },
+  @{ key = "felicia_hurt";  dir = $bossesDir; rel = "assets/bosses/felicia_hurt.png";  sheet = "boss_felicia_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 205 },
+  @{ key = "felicia_down";  dir = $bossesDir; rel = "assets/bosses/felicia_down.png";  sheet = "boss_felicia_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 245; maxH = 135 },
+
+  # Boss 3: PROFESOR GHIBLI (6)
+  @{ key = "ghibli_idle";   dir = $bossesDir; rel = "assets/bosses/ghibli_idle.png";   sheet = "boss_ghibli_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_walk";   dir = $bossesDir; rel = "assets/bosses/ghibli_walk.png";   sheet = "boss_ghibli_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_mic";    dir = $bossesDir; rel = "assets/bosses/ghibli_mic.png";    sheet = "boss_ghibli_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 230; maxH = 195 },
+  @{ key = "ghibli_chair";  dir = $bossesDir; rel = "assets/bosses/ghibli_chair.png";  sheet = "boss_ghibli_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 265; maxH = 215 },
+  @{ key = "ghibli_hurt";   dir = $bossesDir; rel = "assets/bosses/ghibli_hurt.png";   sheet = "boss_ghibli_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 195 },
+  @{ key = "ghibli_down";   dir = $bossesDir; rel = "assets/bosses/ghibli_down.png";   sheet = "boss_ghibli_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 120 },
+
+  # Anime VS Portraits (4 — 2x2 grid)
+  @{ key = "vs_big_daddy";  dir = $vsDir;     rel = "assets/vs/vs_big_daddy.png";      sheet = "vs_portraits_sheet.jpg"; col = 0; row = 0; cols = 2; rows = 2; maxW = 360; maxH = 340 },
+  @{ key = "vs_palipa";     dir = $vsDir;     rel = "assets/vs/vs_palipa.png";         sheet = "vs_portraits_sheet.jpg"; col = 1; row = 0; cols = 2; rows = 2; maxW = 360; maxH = 340 },
+  @{ key = "vs_felicia";    dir = $vsDir;     rel = "assets/vs/vs_felicia.png";        sheet = "vs_portraits_sheet.jpg"; col = 0; row = 1; cols = 2; rows = 2; maxW = 360; maxH = 340 },
+  @{ key = "vs_ghibli";     dir = $vsDir;     rel = "assets/vs/vs_ghibli.png";         sheet = "vs_portraits_sheet.jpg"; col = 1; row = 1; cols = 2; rows = 2; maxW = 360; maxH = 340 }
 )
 
-$sb = New-Object System.Text.StringBuilder
-[void]$sb.AppendLine("(function () {")
-[void]$sb.AppendLine("  window.HoboGame = window.HoboGame || {};")
-[void]$sb.AppendLine("  const RAW = {")
+$sbManifest = New-Object System.Text.StringBuilder
+[void]$sbManifest.AppendLine("(function () {")
+[void]$sbManifest.AppendLine("  window.HoboGame = window.HoboGame || {};")
+[void]$sbManifest.AppendLine("  const MANIFEST = {")
 
 $totalBytes = 0
 for ($i = 0; $i -lt $jobs.Count; $i++) {
   $j = $jobs[$i]
   $srcPath = Join-Path $rawDir $j.sheet
-  $outPath = Join-Path $framesDir ($j.name + ".png")
-  $dims = [SpriteProcessor]::ProcessCell($srcPath, $j.col, $j.row, 3, 2, $outPath, $j.maxW, $j.maxH)
-  $bytes = [System.IO.File]::ReadAllBytes($outPath)
-  $totalBytes += $bytes.Length
-  $b64 = [Convert]::ToBase64String($bytes)
+  if (-not (Test-Path $srcPath)) {
+    throw "Missing raw sheet: $srcPath"
+  }
+  $outPath = Join-Path $projectRoot ($j.rel -replace '/', '\')
+  $dims = [SpriteProcessor]::ProcessCell($srcPath, $j.col, $j.row, $j.cols, $j.rows, $outPath, $j.maxW, $j.maxH)
+  $len = (Get-Item $outPath).Length
+  $totalBytes += $len
   $comma = if ($i -lt $jobs.Count - 1) { "," } else { "" }
-  [void]$sb.AppendLine("    $($j.name): { w: $($dims[0]), h: $($dims[1]), src: 'data:image/png;base64,$b64' }$comma")
-  Write-Host ("Sliced {0,-14} -> {1}x{2} ({3} KB)" -f $j.name, $dims[0], $dims[1], [math]::Round($bytes.Length / 1024, 1))
+  [void]$sbManifest.AppendLine("    $($j.key): { w: $($dims[0]), h: $($dims[1]), url: '$($j.rel)' }$comma")
+  Write-Host ("Sliced {0,-15} -> {1}x{2} ({3} KB)" -f $j.key, $dims[0], $dims[1], [math]::Round($len / 1024, 1))
 }
 
-[void]$sb.AppendLine("  };")
-[void]$sb.AppendLine("  const IMAGES = {};")
-[void]$sb.AppendLine("  Object.keys(RAW).forEach((k) => {")
-[void]$sb.AppendLine("    const img = new Image();")
-[void]$sb.AppendLine("    img.src = RAW[k].src;")
-[void]$sb.AppendLine("    IMAGES[k] = { img, w: RAW[k].w, h: RAW[k].h };")
-[void]$sb.AppendLine("  });")
-[void]$sb.AppendLine("  window.HoboGame.HeroSprites = IMAGES;")
-[void]$sb.AppendLine("})();")
+[void]$sbManifest.AppendLine("  };")
+[void]$sbManifest.AppendLine("  const CACHE = {};")
+[void]$sbManifest.AppendLine("  Object.keys(MANIFEST).forEach((k) => {")
+[void]$sbManifest.AppendLine("    const img = new Image();")
+[void]$sbManifest.AppendLine("    img.src = MANIFEST[k].url;")
+[void]$sbManifest.AppendLine("    CACHE[k] = { img, w: MANIFEST[k].w, h: MANIFEST[k].h };")
+[void]$sbManifest.AppendLine("  });")
+[void]$sbManifest.AppendLine("  window.HoboGame.Assets = {")
+[void]$sbManifest.AppendLine("    map: CACHE,")
+[void]$sbManifest.AppendLine("    get(key) { return CACHE[key] ? CACHE[key].img : null; },")
+[void]$sbManifest.AppendLine("    meta(key) { return CACHE[key] || null; }")
+[void]$sbManifest.AppendLine("  };")
+[void]$sbManifest.AppendLine("  window.HoboGame.HeroSprites = CACHE;")
+[void]$sbManifest.AppendLine("})();")
 
-$jsOut = Join-Path $projectRoot "src\hero_frames.js"
-[System.IO.File]::WriteAllText($jsOut, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
-Write-Host ("TOTAL PNGs: {0} KB | JS Module: {1} KB" -f [math]::Round($totalBytes / 1024, 1), [math]::Round((Get-Item $jsOut).Length / 1024, 1))
+$assetsJs = Join-Path $projectRoot "src\assets.js"
+[System.IO.File]::WriteAllText($assetsJs, $sbManifest.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host ("ALL 45 SPRITES READY! Total PNGs: {0} KB | Manifest: src/assets.js" -f [math]::Round($totalBytes / 1024, 1))

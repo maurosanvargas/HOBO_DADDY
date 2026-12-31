@@ -1,128 +1,80 @@
-# BIG DADDY: La Pelea por Felicia (`HOBO_DADDY`) — Beat 'em up 2.5D estilo Flash 2010
+# BIG DADDY: La Pelea por Felicia (`HOBO_DADDY`) — Edición Vice Nocturna
 
-Clon/homenaje jugable en navegador del clásico *Hobo* (era Flash 2008–2010), hecho en **HTML5 Canvas + JavaScript puro** (cero frameworks, cero dependencias externas) y empaquetable en un único archivo `.html` portátil.
+Beat 'em up 2.5D urbano nocturno estilo **Vice** en **HTML5 Canvas + JavaScript puro** (cero frameworks, cero dependencias externas), con campaña de **3 niveles**, **iluminación LED amarilla dinámica**, **3 jefes ilustrados con escenas anime VS**, **combate anti-spam**, **tutorial interactivo**, **logros** y **menú de opciones completo**.
 
-> 🤖 **¿Eres una IA (o le estás pasando este repo a una IA) para hacer cambios?**
-> Lee primero [`AGENTS.md`](./AGENTS.md): ahí está la guía técnica exacta, convenciones del motor, pipeline de sprites/build y una instrucción especial para colaboradores.
+🌐 **Jugar directo en la web (GitHub Pages):** https://maurosanvargas.github.io/HOBO_DADDY/
 
----
-
-## 🎮 Cómo jugar al instante
-
-Tienes dos opciones (ambas son idénticas en gráficos, audio y jugabilidad):
-
-1. **Desarrollo / edición rápida:** abre `index.html` directamente en Chrome, Edge o Firefox (funciona tanto con doble clic por `file://` como con cualquier servidor local).
-2. **Versión portátil para compartir (Discord / correo):** abre o envía `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html`. Trae todo embebido (CSS, JS, sprites en base64 y sintetizador de audio) en un solo archivo offline de ~773 KB.
-
-### Controles
-
-| Acción | Modo Clásico (por defecto) | Modo Alternativo (`WASD+J/K` en barra superior) |
-|---|---|---|
-| Moverse (calle 2.5D) | `← ↑ ↓ →` | `W A S D` (o Flechas) |
-| Correr (sprint) | Doble toque `←` o `→` | Doble toque `A` o `D` |
-| Golpe / Agarrar basura o comida | `A` (o `J`) | `J` |
-| Patada / Lanzar objeto | `S` (o `K`) | `K` |
-| Saltar (+ golpe aéreo) | `Espacio` o `D` | `Espacio` o `L` |
-| Pausa y Libro de Combos | `P` o `Esc` | `P` o `Esc` |
-| Silenciar música / Pantalla completa | `M` / `F` | `M` / `F` |
-
-### Combos desbloqueables
-
-Al derrotar oleadas por la calle se desbloquean 6 técnicas especiales (en modo `WASD+J/K`, `A = J` y `S = K`):
-
-- `A - A - S` — **Escupitajo Certero** (proyectil rápido a distancia)
-- `S - S - A` — **Eructo Tóxico** (onda expansiva en cono que empuja grupos)
-- `A - S - A` — **Nube Tóxica** (gas persistente en el área que daña por ticks)
-- `A - A - A - S` — **Moco Bala** (proyectil perforante que rompe escudos)
-- `S - A - S` — **Panzazo Callejero** (salto horizontal con onda de choque al caer)
-- `A - S - S - A` — **Chorro Vomitivo** (rayo continuo definitivo que rompe escudos y barre la calle)
-
-### Claves secretas (botón *CLAVES* en el menú)
-
-- `COMBOS` (o `BASURA`) — Desbloquea todos los combos desde el inicio.
-- `INMORTAL` (o `DIOS`) — Vida infinita.
-- `JEFE` (o `BOSS`) — Salta directo al enfrentamiento final contra el Comisario Bigotes (con todos los combos).
-- `RESET` — Limpia todas las claves activas.
+> 🤖 **¿Eres una IA (o le pasas este repo a una IA) para tunear el juego?**
+> Lee primero [`AGENTS.md`](./AGENTS.md): trae la arquitectura exacta, convenciones del motor, pipeline de sprites/iluminación y un gatillado especial para colaboradores.
 
 ---
 
-## 🗂️ Estructura del proyecto
+## 🎮 Campaña de 3 Niveles y Jefes
 
-El proyecto usa scripts clásicos ordenados bajo el namespace global `window.HoboGame` (sin ES Modules `import/export`) a propósito, para que `index.html` funcione sin errores CORS en `file://` y para poder concatenar todo fácilmente en el HTML portátil.
+1. **Nivel 1 — Noche Vice** *(Callejón 3D · Avenida Kick & Ero-Me + Local Gamer RGB · Estacionamiento Nocturno)* → Jefe: **PALIPA**
+2. **Nivel 2 — Club Ero-Me VIP** *(Entrada Neón · Pista & Lounge VIP Amplio · Escenario VIP)* → Jefe: **FELICIA SMOKE**
+3. **Nivel 3 — Guarida Gamer** *(Pasaje LED · Sala de Setups & Servidores · Set San Andreas)* → Jefe: **PROFESOR GHIBLI**
+
+### Controles (100% remapeables en `⚙ Opciones`)
+- **Mover:** Flechas (o `WASD` en preset alternativo) · **Correr:** doble toque `←`/`→`
+- **Golpe / Agarrar basura o enemigo aturdido:** `A` (o `J`)
+- **Patada / Lanzar objeto o enemigo:** `S` (o `K`)
+- **Esquive Vice (Dash con invulnerabilidad):** `Shift`
+- **Activar Barra de HYPE (Modo Big Daddy):** `E` (o `L`)
+- **Saltar:** `Espacio` · **Pausa / Combos:** `P`
+
+### Claves secretas (`🔑 CLAVES` en el menú)
+- `FELICIA` / `COMBOS` — Desbloquea los 6 combos especiales.
+- `INMORTAL` — Vida infinita.
+- `TODOS` — Desbloquea los 3 niveles en el selector.
+- `PALIPA` / `CLUB` / `GHIBLI` — Salto directo a la escena anime VS y pelea contra el Jefe 1, 2 o 3.
+- `RESET` — Limpia las claves activas.
+
+---
+
+## 🗂️ Estructura del Proyecto
 
 ```text
 .
-├── index.html                      # Entrada principal, interfaz estilo ventana Flash 2010 y carga de scripts
-├── styles.css                      # Estilos del marco Flash, menús, modales y libro de combos
+├── index.html                                # Entrada principal (GitHub Pages y desarrollo local)
+├── styles.css                                # Interfaz nocturna Vice, Opciones, Logros y Modales
 ├── src/
-│   ├── constants.js                # Resolución (960x540), límites 2.5D, dificultades, 5 zonas y 7 encuentros/oleadas
-│   ├── audio.js                    # Motor Web Audio API procedural (SFX de golpes/combos + música punk-rock y tema de jefe)
-│   ├── combos.js                   # Definición de los 6 combos desbloqueables y matcher del buffer de teclas
-│   ├── world.js                    # Renderizado de cielo, paralaje urbano y las 5 zonas callejeras (4900px)
-│   ├── hero_frames.js              # 17 sprites/caras del protagonista embebidos en base64 (auto-generado)
-│   ├── sprites.js                  # Dibujado del protagonista (sprites + caras HUD + tarjetas cut-in), enemigos, props y FX
-│   ├── entities.js                 # Fábricas y estadísticas de jugador, 6 tipos de enemigos, objetos lanzables y comida
-│   └── engine.js                   # Loop principal (60 FPS), controles, intro, física 2.5D, combate, IA, cámara y HUD
+│   ├── constants.js                          # Canvas (960x540), dificultades y parámetros base
+│   ├── settings.js                           # Persistencia localStorage: calidad gráfica, volúmenes y mapeo de teclas
+│   ├── achievements.js                       # 10 logros desbloqueables con toast animado y sonido suave
+│   ├── audio.js                              # Sintetizador Web Audio multicanal (master, music, sfx, ui suave)
+│   ├── combos.js                             # 6 combos especiales + motor Anti-Spam (StyleTracker C → BIG DADDY!)
+│   ├── levels.js                             # Definición de los 3 niveles, zonas, luces LED/RGB/neón y oleadas
+│   ├── lighting.js                           # Iluminación dinámica Vice con mezcla ponderada y tope anti-sobreexposición
+│   ├── assets.js                             # Cargador de los 45 PNG transparentes (generado por process-sprites.ps1)
+│   ├── world.js                              # Escenarios nocturnos Vice, profundidad 2.5D, Kick K, Ero-Me y parallax
+│   ├── sprites.js                            # Render iluminado de Big Daddy (23 frames), 3 jefes (18 frames) y enemigos nocturnos
+│   ├── entities.js                           # Arquetipos de enemigos, los 3 jefes, props 2.5D y comida
+│   ├── cutscenes.js                          # Escenas pre-jefe estilo anime con speedlines y artes VS
+│   ├── tutorial.js                           # Tutorial interactivo obligatorio por pasos + tip de HYPE + botón Saltar
+│   └── engine.js                             # Loop 60 FPS, cámara look-ahead, GO! vibrante, combate e IA de los 3 jefes
 ├── assets/
-│   ├── raw/                        # Hojas originales 3x2 (fondo magenta #FF00FF) usadas para generar los fotogramas
-│   └── frames/                     # Los 17 PNG transparentes ya recortados (11 cuerpo completo + 6 caras reactivas)
+│   ├── raw/                                  # Hojas originales 3x2 / 2x2 (fondo #FF00FF)
+│   ├── frames/                               # 23 sprites y caras reactivas de Big Daddy
+│   ├── bosses/                               # 18 sprites de combate de Palipa, Felicia Smoke y Profesor Ghibli
+│   └── vs/                                   # 4 artes grandes estilo anime para escenas pre-jefe
 ├── dist/
-│   └── HOBO-PELEA-CALLEJERA.html   # Build portátil autocontenido (generado por build-portable.ps1)
-├── process-sprites.ps1             # Recorta las hojas 3x2 de assets/raw/, limpia fondo magenta y regenera src/hero_frames.js
-├── build-portable.ps1              # Empaqueta index.html + styles.css + src/*.js en dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html
-├── AGENTS.md                       # Guía técnica para IAs + gatillado especial para colaboradores
-└── CLAUDE.md                       # Puntero corto hacia AGENTS.md
+│   └── BIG-DADDY-LA-PELEA-POR-FELICIA.html   # Build portátil offline autocontenido
+├── process-sprites.ps1                       # Recorta todas las hojas, limpia fondo magenta y regenera src/assets.js
+└── build-portable.ps1                        # Empaqueta todo (incluyendo los 45 PNG en base64) en dist/
 ```
 
 ---
 
-## 🛠️ Cómo modificar, tunear y reempaquetar
+## 🛠️ Desarrollo y Reempaquetado
 
-### 1. Editar el juego y probar cambios
-- Edita cualquier archivo en `src/`, `index.html` o `styles.css`.
-- Recarga `index.html` en tu navegador (o sirve la carpeta con cualquier servidor local, por ejemplo `npx serve .` o `python -m http.server 8000`).
-- Verifica que no haya errores de sintaxis en JavaScript (si tienes Node):
-  ```powershell
-  Get-ChildItem src\*.js | ForEach-Object { node --check $_.FullName }
-  ```
-
-### 2. Regenerar el archivo portátil (`dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html`)
-Cada vez que hagas cambios en `index.html`, `styles.css` o `src/*.js`, corre en Windows PowerShell:
 ```powershell
+# Verificar sintaxis JS
+Get-ChildItem src\*.js | ForEach-Object { node --check $_.FullName }
+
+# Reprocesar sprites tras cambiar hojas en assets/raw/
+powershell -ExecutionPolicy Bypass -File .\process-sprites.ps1
+
+# Reconstruir HTML portátil offline
 powershell -ExecutionPolicy Bypass -File .\build-portable.ps1
 ```
-Eso reconstruye `dist/BIG-DADDY-LA-PELEA-POR-FELICIA.html` listo para compartir.
-
-### 3. Actualizar sprites del protagonista
-Si reemplazas alguna hoja 3x2 (fondo sólido `#FF00FF`) en `assets/raw/`:
-- `hero_action_sheet.jpg` → `idle`, `walk`, `punch`, `kick`, `hurt`
-- `hero_combos_sheet.jpg` → `burp`, `booger`, `fart`, `belly`, `puke`, `sleep`
-- `hero_faces_sheet.jpg` → `face_normal`, `face_angry`, `face_hurt`, `face_burp`, `face_smug`, `face_ultimate`
-
-Ejecuta `process-sprites.ps1` para recortar, limpiar bordes magenta y regenerar `src/hero_frames.js` (y luego corre `build-portable.ps1`).
-
-### 4. Guía rápida para expansiones futuras
-- **Agregar música propia (ej. exportada de FL Studio):** edita `src/audio.js` para cargar bucles `.mp3`/`.ogg` (o incrustarlos como data URI base64 si quieres mantener el archivo portátil 100% autocontenido) reemplazando o alternando el loop procedural de `startMusic('street' | 'boss')`.
-- **Agregar más niveles o zonas:** revisa `WORLD_LENGTH`, `ZONES` y `ENCOUNTERS` en `src/constants.js` + los fondos en `src/world.js`.
-- **Agregar enemigos nuevos:** añade el arquetipo en `ENEMY_SPECS` (`src/entities.js`), su estilo visual en `getCharStyle` (`src/sprites.js`) y su comportamiento en `_updateEnemies` (`src/engine.js`).
-- **Agregar combos nuevos:** añádelo a `COMBOS` en `src/combos.js`, su efecto en `_triggerSpecialCombo` (`src/engine.js`) y su render de proyectil en `drawProjectile` (`src/sprites.js`).
-
----
-
-## 🤝 Flujo rápido con Git (para colaboradores)
-
-```bash
-# Clonar el repo
-git clone https://github.com/maurosanvargas/HOBO_DADDY.git
-cd HOBO_DADDY
-
-# Crear una rama para probar un cambio sin romper main
-git checkout -b mi-cambio
-
-# Guardar y subir cambios
-git add .
-git commit -m "Describe tu cambio aquí"
-git push -u origin mi-cambio
-```
-
-> Nota: Si eres colaborador y le pasas este proyecto a tu IA favorita (ChatGPT, Claude, Cursor, Antigravity, Codex, etc.), dile que lea `AGENTS.md` y dile quién eres 😉.

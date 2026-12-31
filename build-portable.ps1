@@ -11,20 +11,35 @@ $css = Get-Content (Join-Path $root "styles.css") -Raw -Encoding UTF8
 # Inline CSS
 $html = $html -replace '<link rel="stylesheet" href="styles\.css"\s*/?>', ("<style>`n" + $css + "`n</style>")
 
-# Inline scripts in exact order
+# Inline all scripts in exact order; for src/assets.js, embed PNGs as base64 data URIs so portable HTML works 100% offline!
 $scripts = @(
   "src/constants.js",
+  "src/settings.js",
+  "src/achievements.js",
   "src/audio.js",
   "src/combos.js",
+  "src/levels.js",
+  "src/lighting.js",
+  "src/assets.js",
   "src/world.js",
-  "src/hero_frames.js",
   "src/sprites.js",
   "src/entities.js",
+  "src/cutscenes.js",
+  "src/tutorial.js",
   "src/engine.js"
 )
 
 foreach ($s in $scripts) {
   $js = Get-Content (Join-Path $root $s) -Raw -Encoding UTF8
+  if ($s -eq "src/assets.js") {
+    $js = [regex]::Replace($js, "url: '([^']+\.png)'", {
+      param($m)
+      $rel = $m.Groups[1].Value -replace '/', '\'
+      $full = Join-Path $root $rel
+      $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($full))
+      "url: 'data:image/png;base64,$b64'"
+    })
+  }
   $pattern = '<script src="' + [regex]::Escape($s) + '"></script>'
   $replacement = "<script>`n" + $js + "`n</script>"
   $html = [regex]::Replace($html, $pattern, { param($m) $replacement })

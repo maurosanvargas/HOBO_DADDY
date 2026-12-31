@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BIG DADDY: La Pelea por Felicia (Edición Flash 2010)</title>
+  <title>BIG DADDY: La Pelea por Felicia (Edición Vice Nocturna)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,13 +11,13 @@
     <header id="flash-topbar">
       <div class="brand-badge">
         <span class="dot"></span>
-        <span>FLASH ARCADE 2010</span>
+        <span>VICE NIGHT EDITION</span>
       </div>
       <div class="title-strip">BIG DADDY: LA PELEA POR FELICIA</div>
       <div class="topbar-actions">
-        <button id="btn-scheme" class="mini-btn" title="Cambiar esquema de teclas">🎮 Flechas+A/S</button>
-        <button id="btn-music" class="mini-btn" title="Música (M)">🎵 Música: ON</button>
-        <button id="btn-sfx" class="mini-btn" title="Efectos">🔊 SFX: ON</button>
+        <button id="btn-skip-tut-top" class="mini-btn accent-btn hidden" title="Saltar Tutorial">⏭ Saltar Tutorial</button>
+        <button id="btn-options-top" class="mini-btn" title="Opciones">⚙ Opciones</button>
+        <button id="btn-ach-top" class="mini-btn" title="Logros">🏆 Logros</button>
         <button id="btn-combos-quick" class="mini-btn" title="Ver Combos (P)">👊 Combos</button>
         <button id="btn-fullscreen" class="mini-btn" title="Pantalla Completa (F)">⛶ Pantalla</button>
       </div>
@@ -26,93 +26,159 @@
     <main id="stage-wrap">
       <canvas id="game-canvas" width="960" height="540"></canvas>
 
-      <!-- Flash-style Quality / Pause / Combo Modal Overlays -->
+      <!-- Title Overlay -->
       <div id="overlay-title" class="overlay visible">
         <div class="title-card">
-          <div class="stamp">EDICIÓN CLÁSICA 2010</div>
+          <div class="stamp">CAMPAÑA NOCHE VICE · 3 NIVELES</div>
           <h1 class="game-logo">
             <span class="logo-main">BIG DADDY</span>
             <span class="logo-sub">LA PELEA POR FELICIA</span>
           </h1>
-          <p class="tagline">Big solo quería soñar con Felicia Smoke... ¡y ahora toda la ciudad va a pagar por despertarlo!</p>
+          <p class="tagline">Big solo quería soñar con Felicia Smoke... ¡y ahora PALIPA, FELICIA y el PROFESOR GHIBLI van a pagar!</p>
 
-          <div class="difficulty-row">
-            <span class="diff-label">DIFICULTAD:</span>
-            <button class="diff-btn" data-diff="easy">Fácil</button>
-            <button class="diff-btn active" data-diff="normal">Normal</button>
-            <button class="diff-btn" data-diff="hard">Difícil</button>
-          </div>
-
-          <div class="menu-buttons">
-            <button id="btn-play" class="btn-primary">¡JUGAR AHORA!</button>
-            <div class="menu-row-2">
-              <button id="btn-how" class="btn-secondary">CONTROLES</button>
-              <button id="btn-cheats" class="btn-secondary">CLAVES</button>
+          <div class="selectors-wrap">
+            <div class="difficulty-row">
+              <span class="diff-label">DIFICULTAD:</span>
+              <button class="diff-btn" data-diff="easy">Fácil</button>
+              <button class="diff-btn active" data-diff="normal">Normal</button>
+              <button class="diff-btn" data-diff="hard">Difícil</button>
+            </div>
+            <div class="difficulty-row">
+              <span class="diff-label">NIVEL:</span>
+              <button class="lvl-btn active" data-lvl="0">1. Noche Vice</button>
+              <button class="lvl-btn" data-lvl="1">2. Club Ero-Me</button>
+              <button class="lvl-btn" data-lvl="2">3. Guarida Gamer</button>
             </div>
           </div>
 
-          <div class="controls-strip">
+          <div class="menu-buttons">
+            <div class="menu-row-2">
+              <button id="btn-play" class="btn-primary">¡JUGAR CAMPAÑA!</button>
+              <button id="btn-tutorial" class="btn-secondary pink-btn">TUTORIAL</button>
+            </div>
+            <div class="menu-row-2">
+              <button id="btn-options" class="btn-secondary">⚙ OPCIONES</button>
+              <button id="btn-achievements" class="btn-secondary">🏆 LOGROS</button>
+              <button id="btn-cheats" class="btn-secondary">🔑 CLAVES</button>
+            </div>
+          </div>
+
+          <div id="title-controls-strip" class="controls-strip">
             <span><b>Mover:</b> Flechas</span>
-            <span><b>Correr:</b> Doble ←/→</span>
-            <span><b>Golpe / Agarrar:</b> A</span>
-            <span><b>Patada / Lanzar:</b> S</span>
-            <span><b>Saltar:</b> Espacio / D</span>
-            <span><b>Modo WASD+J/K:</b> botón arriba</span>
+            <span><b>Golpe/Agarrar:</b> A</span>
+            <span><b>Patada/Lanzar:</b> S</span>
+            <span><b>Esquive:</b> Shift</span>
+            <span><b>HYPE:</b> E</span>
+            <span><b>Saltar:</b> Espacio</span>
           </div>
         </div>
       </div>
 
-      <div id="overlay-controls" class="overlay">
-        <div class="modal-box">
-          <h2>CONTROLES Y TRUCOS</h2>
-          <div class="controls-grid">
-            <div class="ctrl-item"><kbd>← ↑ ↓ →</kbd> o <kbd>W A S D</kbd><span>Moverte por la calle (2.5D)</span></div>
-            <div class="ctrl-item"><kbd>←←</kbd> / <kbd>→→</kbd><span>Correr (golpe o patada voladora)</span></div>
-            <div class="ctrl-item"><kbd>A</kbd> o <kbd>J</kbd><span>Puñetazo / Agarrar basura o comida</span></div>
-            <div class="ctrl-item"><kbd>S</kbd> o <kbd>K</kbd><span>Patada / Lanzar objeto / Pisotón</span></div>
-            <div class="ctrl-item"><kbd>Espacio</kbd> o <kbd>L</kbd><span>Saltar (+ A/S para patada aérea)</span></div>
-            <div class="ctrl-item"><kbd>P</kbd> o <kbd>Esc</kbd><span>Pausar y ver lista de combos</span></div>
+      <!-- Options Modal (Graphics + Soft Volume Sliders + Key Remapping) -->
+      <div id="overlay-options" class="overlay">
+        <div class="modal-box wide-modal">
+          <h2>⚙ OPCIONES DEL JUEGO</h2>
+          <div class="options-grid">
+            <div class="opt-panel">
+              <h3>CALIDAD GRÁFICA (ILUMINACIÓN VICE)</h3>
+              <div class="gfx-row">
+                <button class="gfx-btn" data-gfx="low">Baja (FPS Máx)</button>
+                <button class="gfx-btn" data-gfx="medium">Media</button>
+                <button class="gfx-btn active" data-gfx="high">Alta (LED + RGB)</button>
+              </div>
+              <p class="opt-hint">En Alta, las luces LED amarillas y el local gamer iluminan suavemente a Big Daddy sin quemar colores.</p>
+
+              <h3>AUDIO (POP-UPS SUAVES)</h3>
+              <div class="vol-row"><span>Maestro</span><input id="vol-master" type="range" min="0" max="100" value="85" /><b id="val-master">85%</b></div>
+              <div class="vol-row"><span>Música</span><input id="vol-music" type="range" min="0" max="100" value="58" /><b id="val-music">58%</b></div>
+              <div class="vol-row"><span>Combate / SFX</span><input id="vol-sfx" type="range" min="0" max="100" value="78" /><b id="val-sfx">78%</b></div>
+              <div class="vol-row"><span>Pop-ups / Logros</span><input id="vol-ui" type="range" min="0" max="100" value="28" /><b id="val-ui">28%</b></div>
+            </div>
+
+            <div class="opt-panel">
+              <h3>MAPEO DE TECLAS</h3>
+              <div class="preset-row">
+                <button id="btn-preset-classic" class="mini-btn">Preset Clásico (Flechas+A/S)</button>
+                <button id="btn-preset-wasd" class="mini-btn">Preset WASD+J/K</button>
+              </div>
+              <div id="keybind-list" class="keybind-list"></div>
+              <p id="keybind-status" class="opt-hint">Haz clic en cualquier botón y pulsa la nueva tecla.</p>
+            </div>
           </div>
-          <p class="tip-note">💡 <b>Consejo de Big Daddy:</b> Encadena golpes con <b>A</b> y <b>S</b> rápido para activar tus combos asquerosos desbloqueados. ¡También puedes recoger botes de basura, botellas y cajas!</p>
-          <button class="btn-primary close-modal-btn">VOLVER</button>
+          <div class="pause-actions">
+            <button id="btn-close-options" class="btn-primary">GUARDAR Y VOLVER</button>
+          </div>
         </div>
       </div>
 
+      <!-- Achievements Gallery Modal -->
+      <div id="overlay-achievements" class="overlay">
+        <div class="modal-box wide-modal">
+          <h2>🏆 LOGROS DE BIG DADDY</h2>
+          <div id="ach-list" class="ach-list"></div>
+          <div class="pause-actions">
+            <button id="btn-close-ach" class="btn-primary">VOLVER</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cheats Modal -->
       <div id="overlay-cheats" class="overlay">
         <div class="modal-box">
-          <h2>CLAVES SECRETAS (ESTILO 2010)</h2>
-          <p class="tip-note">Como en los juegos Flash clásicos, ingresa una clave:</p>
+          <h2>🔑 CLAVES SECRETAS</h2>
+          <p class="tip-note">Ingresa una clave para probar combos, niveles o jefes directo:</p>
           <div class="cheat-input-row">
-            <input id="cheat-input" type="text" placeholder="Ej: FELICIA, COMBOS, INMORTAL..." maxlength="20" autocomplete="off" />
+            <input id="cheat-input" type="text" placeholder="Ej: FELICIA, PALIPA, GHIBLI..." maxlength="20" autocomplete="off" />
             <button id="btn-apply-cheat" class="btn-secondary">ACTIVAR</button>
           </div>
           <div id="cheat-feedback" class="cheat-feedback"></div>
           <div class="cheat-hints">
-            <small>Pistas: <code>FELICIA</code> o <code>COMBOS</code> (desbloquea todos los combos), <code>INMORTAL</code> (vida infinita), <code>JEFE</code> (ir directo al jefe final), <code>RESET</code> (limpiar claves).</small>
+            <small>
+              <code>FELICIA</code> / <code>COMBOS</code> (todos los combos) ·
+              <code>INMORTAL</code> (vida infinita) ·
+              <code>TODOS</code> (desbloquea los 3 niveles) ·
+              <code>PALIPA</code> / <code>CLUB</code> / <code>GHIBLI</code> (salto directo al jefe 1, 2 o 3) ·
+              <code>RESET</code>
+            </small>
           </div>
           <button class="btn-primary close-modal-btn">VOLVER</button>
         </div>
       </div>
 
+      <!-- Pause & Combo Book Modal -->
       <div id="overlay-pause" class="overlay">
         <div class="modal-box wide-modal">
           <h2>PAUSA &amp; LIBRO DE COMBOS</h2>
           <div id="combo-book-list" class="combo-book-list"></div>
           <div class="pause-actions">
             <button id="btn-resume" class="btn-primary">SEGUIR PELEANDO</button>
-            <button id="btn-restart" class="btn-secondary">REINICIAR</button>
+            <button id="btn-pause-options" class="btn-secondary">⚙ OPCIONES</button>
+            <button id="btn-restart" class="btn-secondary">REINICIAR NIVEL</button>
             <button id="btn-to-title" class="btn-secondary">MENÚ PRINCIPAL</button>
           </div>
         </div>
       </div>
 
+      <!-- Level Clear Transition Modal -->
+      <div id="overlay-levelclear" class="overlay">
+        <div class="modal-box">
+          <h2 id="lc-title">¡NIVEL COMPLETADO!</h2>
+          <p id="lc-subtitle" class="end-subtitle"></p>
+          <div id="lc-stats" class="end-stats"></div>
+          <div class="pause-actions">
+            <button id="btn-next-level" class="btn-primary">SIGUIENTE NIVEL ▸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End / Victory Modal -->
       <div id="overlay-end" class="overlay">
         <div class="modal-box">
           <h2 id="end-title">¡NOQUEADO!</h2>
-          <p id="end-subtitle" class="end-subtitle">La policía te despertó del sueño de Felicia Smoke...</p>
+          <p id="end-subtitle" class="end-subtitle">La noche Vice te tumbó...</p>
           <div id="end-stats" class="end-stats"></div>
           <div class="pause-actions">
-            <button id="btn-end-retry" class="btn-primary">VOLVER A PELEAR</button>
+            <button id="btn-end-retry" class="btn-primary">REINTENTAR</button>
             <button id="btn-end-menu" class="btn-secondary">MENÚ PRINCIPAL</button>
           </div>
         </div>
@@ -120,18 +186,24 @@
     </main>
 
     <footer id="flash-footer">
-      <span>Clásico: <b>Flechas + A / S / Espacio</b> (o cambia a <b>WASD + J / K</b> arriba)</span>
-      <span>Pausa / Combos: <b>P</b> · Saltar intro: <b>Enter / Espacio</b></span>
+      <span id="footer-keys-hint">Esquive: <b>Shift</b> · HYPE: <b>E</b> · Combos: <b>A / S</b> (remapeables en ⚙ Opciones)</span>
+      <span>Pausa: <b>P</b> · Saltar escena: <b>Enter / Espacio</b></span>
     </footer>
   </div>
 
   <script src="src/constants.js"></script>
+  <script src="src/settings.js"></script>
+  <script src="src/achievements.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/combos.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/lighting.js"></script>
+  <script src="src/assets.js"></script>
   <script src="src/world.js"></script>
-  <script src="src/hero_frames.js"></script>
   <script src="src/sprites.js"></script>
   <script src="src/entities.js"></script>
+  <script src="src/cutscenes.js"></script>
+  <script src="src/tutorial.js"></script>
   <script src="src/engine.js"></script>
 </body>
 </html>

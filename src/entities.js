@@ -2,52 +2,73 @@
   window.HoboGame = window.HoboGame || {};
 
   const ENEMY_SPECS = {
-    civilian: {
-      name: 'Oficinista',
-      hp: 48,
-      speed: 155,
-      damage: 8,
-      range: 56,
-      attackCd: 1.05,
-      score: 120,
-      dropChance: 0.18
-    },
-    cop: {
-      name: 'Policía',
-      hp: 74,
-      speed: 145,
-      damage: 12,
+    dummy: {
+      name: 'Muñeco de Práctica',
+      hp: 9999,
+      speed: 85,
+      damage: 4,
       range: 68,
+      attackCd: 2.2,
+      score: 0,
+      dropChance: 0
+    },
+    street_thug: {
+      name: 'Pandillero Vice',
+      hp: 58,
+      speed: 158,
+      damage: 10,
+      range: 62,
       attackCd: 1.0,
+      score: 140,
+      dropChance: 0.22
+    },
+    night_cop: {
+      name: 'Guardia Nocturno',
+      hp: 76,
+      speed: 146,
+      damage: 12,
+      range: 70,
+      attackCd: 1.02,
       score: 200,
       dropChance: 0.34,
       preferDrop: 'donut'
     },
     punk: {
-      name: 'Punker',
-      hp: 70,
-      speed: 185,
+      name: 'Punker Neón',
+      hp: 74,
+      speed: 188,
       damage: 13,
       range: 66,
       attackCd: 0.88,
-      score: 220,
+      score: 230,
       dropChance: 0.25
     },
+    bouncer: {
+      name: 'Segurata VIP',
+      hp: 108,
+      speed: 132,
+      damage: 16,
+      range: 72,
+      attackCd: 1.15,
+      score: 300,
+      dropChance: 0.36,
+      preferDrop: 'burger'
+    },
     brawler: {
-      name: 'Matón',
-      hp: 135,
-      speed: 112,
+      name: 'Matón Pesado',
+      hp: 138,
+      speed: 114,
       damage: 20,
-      range: 74,
-      attackCd: 1.35,
+      range: 76,
+      attackCd: 1.32,
       score: 360,
       dropChance: 0.45,
       preferDrop: 'burger'
     },
     riot: {
-      name: 'Antidisturbios',
-      hp: 105,
-      shieldHp: 45,
+      name: 'Blindado Vice',
+      hp: 108,
+      shieldHp: 46,
       speed: 124,
       damage: 16,
       range: 72,
@@ -55,15 +76,50 @@
       score: 400,
       dropChance: 0.4
     },
-    boss: {
-      name: 'COMISARIO BIGOTES',
-      hp: 430,
-      speed: 148,
-      damage: 22,
+    gamer_troll: {
+      name: 'Troll del Chat',
+      hp: 82,
+      speed: 175,
+      damage: 14,
+      range: 68,
+      attackCd: 0.92,
+      score: 260,
+      dropChance: 0.3,
+      preferDrop: 'pizza'
+    },
+    // 3 UNIQUE ILLUSTRATED BOSSES!
+    boss_palipa: {
+      name: 'PALIPA',
+      hp: 420,
+      speed: 154,
+      damage: 20,
       range: 92,
       attackCd: 1.15,
-      score: 2500,
-      dropChance: 0
+      score: 3000,
+      dropChance: 0,
+      isBoss: true
+    },
+    boss_felicia: {
+      name: 'FELICIA SMOKE',
+      hp: 470,
+      speed: 178,
+      damage: 22,
+      range: 90,
+      attackCd: 1.05,
+      score: 4000,
+      dropChance: 0,
+      isBoss: true
+    },
+    boss_ghibli: {
+      name: 'PROFESOR GHIBLI',
+      hp: 540,
+      speed: 150,
+      damage: 24,
+      range: 96,
+      attackCd: 1.12,
+      score: 5500,
+      dropChance: 0,
+      isBoss: true
     }
   };
 
@@ -80,7 +136,12 @@
       facing: 1,
       hp: diffConfig.playerHp,
       maxHp: diffConfig.playerHp,
-      state: 'sleep', // sleep | idle | attack | combo | hurt | knockback | down | dead
+      hype: 0,
+      maxHype: 100,
+      hypeTimer: 0,
+      dashTimer: 0,
+      dashCd: 0,
+      state: 'sleep', // sleep | idle | attack | combo | hurt | knockback | down | dead | victory
       stateTimer: 0,
       attackType: null,
       attackDur: 0.24,
@@ -91,6 +152,7 @@
       punchStep: 0,
       isRunning: false,
       heldProp: null,
+      grabbedEnemy: null,
       invulnTimer: 0,
       hitFlash: 0,
       animOffset: 0
@@ -98,12 +160,13 @@
   }
 
   function createEnemy(type, x, y, diffConfig) {
-    const spec = ENEMY_SPECS[type] || ENEMY_SPECS.cop;
-    const maxHp = Math.round(spec.hp * diffConfig.enemyHpMult);
+    const spec = ENEMY_SPECS[type] || ENEMY_SPECS.night_cop;
+    const maxHp = type === 'dummy' ? spec.hp : Math.round(spec.hp * diffConfig.enemyHpMult);
     return {
       id: 'e_' + Math.random().toString(36).slice(2, 9),
       type,
       name: spec.name,
+      isBoss: !!spec.isBoss,
       x,
       y,
       z: 0,
@@ -123,19 +186,20 @@
       preferDrop: spec.preferDrop || null,
       state: 'idle',
       stateTimer: 0,
-      aiTimer: 0.3 + Math.random() * 0.5,
+      stunTimer: 0,
+      repeatHitCount: 0,
+      telegraphTimer: 0,
+      pendingBossMove: null,
       attackCooldown: 0.5 + Math.random() * 0.5,
       attackType: null,
-      attackDur: 0.34,
+      attackDur: 0.36,
       attackProgress: 0,
       attackHitDone: false,
       invulnTimer: 0,
       hitFlash: 0,
       deadTimer: 0,
       animOffset: Math.random() * 6.28,
-      // Boss helpers
-      bossPhase: 0,
-      bossSpecialCd: 3.4,
+      bossSpecialCd: 2.8,
       bossSummon1: false,
       bossSummon2: false
     };
@@ -146,6 +210,7 @@
       trashcan: { dmg: 34, knockback: 450, durable: 2, sound: 'trash' },
       bottle: { dmg: 26, knockback: 310, durable: 1, sound: 'glass' },
       crate: { dmg: 32, knockback: 400, durable: 1, sound: 'wood', mayDropFood: true },
+      chair: { dmg: 38, knockback: 470, durable: 2, sound: 'wood', mayDropFood: false },
       cone: { dmg: 22, knockback: 290, durable: 2, sound: 'trash' }
     };
     const s = specs[kind] || specs.trashcan;
@@ -189,24 +254,9 @@
     };
   }
 
-  function buildInitialStreetProps() {
-    return [
-      createProp('trashcan', 310, 355),
-      createProp('bottle', 520, 445),
-      createProp('crate', 820, 370),
-      createProp('trashcan', 1290, 355),
-      createProp('bottle', 1520, 460),
-      createProp('crate', 1780, 365),
-      createProp('cone', 2020, 450),
-      createProp('trashcan', 2460, 355),
-      createProp('crate', 2740, 430),
-      createProp('bottle', 2980, 380),
-      createProp('cone', 3360, 455),
-      createProp('trashcan', 3620, 355),
-      createProp('crate', 3850, 425),
-      createProp('trashcan', 4220, 355),
-      createProp('crate', 4510, 465)
-    ];
+  function buildPropsForLevel(levelDef) {
+    if (!levelDef || !levelDef.props) return [];
+    return levelDef.props.map((p) => createProp(p.kind, p.x, p.y));
   }
 
   window.HoboGame.Entities = {
@@ -214,6 +264,6 @@
     createEnemy,
     createProp,
     createFood,
-    buildInitialStreetProps
+    buildPropsForLevel
   };
 })();

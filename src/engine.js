@@ -1,38 +1,59 @@
 (function () {
   window.HoboGame = window.HoboGame || {};
 
-  const { CONST, audio, COMBOS, getComboById, matchCombo, World, Sprites, Entities } = window.HoboGame;
+  const {
+    CONST,
+    Settings,
+    Achievements,
+    audio,
+    COMBOS,
+    Style,
+    getComboById,
+    matchCombo,
+    LEVELS,
+    Lighting,
+    World,
+    Sprites,
+    Entities,
+    BossCutscene,
+    Tutorial
+  } = window.HoboGame;
 
   class GameEngine {
     constructor() {
       this.canvas = document.getElementById('game-canvas');
       this.ctx = this.canvas.getContext('2d');
 
-      this.mode = 'title'; // title | intro | playing | paused | gameover | victory
+      this.mode = 'title'; // title | tutorial | intro | boss_vs | playing | paused | levelclear | gameover | victory
       this.difficulty = 'normal';
-      this.controlScheme = 'classic'; // 'classic' (Arrows + A/S/D/Space) | 'wasd' (WASD + J/K/L/Space)
+      this.selectedLevelIdx = 0;
+      this.currentLevelIdx = 0;
+      this.currentLevel = LEVELS[0];
+      this.prevOverlayReturn = 'title';
 
-      // Cheats
       this.cheats = {
         allCombos: false,
         godMode: false,
-        skipToBoss: false
+        skipToBossLevel: null // null | 0 | 1 | 2
       };
 
-      // World state
+      // World & camera state
       this.time = 0;
       this.camX = 0;
+      this.camLookAhead = 65;
       this.camLockX = null;
       this.hitstop = 0;
       this.shakeTime = 0;
       this.shakeMag = 0;
 
+      // Entities
       this.player = null;
       this.enemies = [];
       this.props = [];
       this.projectiles = [];
       this.fx = [];
       this.texts = [];
+      this.bills = []; // Decorative flying bills for Palipa/Felicia
 
       // Progress & stats
       this.score = 0;
@@ -40,57 +61,97 @@
       this.maxComboHits = 0;
       this.hitCounter = 0;
       this.hitCounterTimer = 0;
-      this.unlockedCombos = new Set();
+      this.unlockedCombos = new Set(['spit']); // Initial combo unlocked so Tutorial & early play shine!
       this.encountersDone = new Set();
       this.activeEncounter = null;
       this.activeWaveIdx = 0;
-      this.goArrowTimer = 0;
+
+      // Persistent vibrating GO! arrow until player advances past clearedX + 260
+      this.goPendingX = null;
 
       // Combo input buffer
       this.inputBuffer = [];
       this.inputBufferTimer = 0;
 
-      // Unlock banner notification
-      this.unlockBanner = null; // { combo, timer }
-      // Expressive comic face cut-in (combos & heavy hits)
-      this.reactionCutIn = null; // { faceKey, label, bg, timer, maxTimer }
-      this.faceOverride = null; // { key, timer }
-
-      // Speech bubbles (intro & boss)
-      this.speech = null; // { target, text, timer }
+      // Banners, cut-ins, speech
+      this.unlockBanner = null;
+      this.reactionCutIn = null;
+      this.faceOverride = null;
+      this.speech = null;
       this.introStep = 0;
       this.introTimer = 0;
       this.introCop = null;
 
-      // Input state
+      // Input & keybind listener
       this.keys = {};
       this.lastTapDir = 0;
       this.lastTapTime = 0;
+      this.listeningKeyAction = null;
 
       this._bindUI();
       this._bindInput();
+      this._refreshLevelButtons();
+      this._refreshControlsHints();
       this._setupTitleScene();
+
+      Settings.onChange(() => {
+        audio.applyVolumes();
+        this._refreshLevelButtons();
+        this._refreshControlsHints();
+      });
 
       this.lastFrame = performance.now();
       requestAnimationFrame((t) => this._loop(t));
     }
 
     _setupTitleScene() {
+      this.currentLevel = LEVELS[0];
       const diff = CONST.DIFFICULTY[this.difficulty];
       this.player = Entities.createPlayer(diff);
       this.player.state = 'idle';
-      this.player.x = 220;
+      this.player.x = 240;
       this.player.y = 420;
       this.camX = 0;
       this.enemies = [];
-      this.props = Entities.buildInitialStreetProps();
+      this.props = Entities.buildPropsForLevel(this.currentLevel);
       this.projectiles = [];
       this.fx = [];
       this.texts = [];
+      this.bills = [];
+      document.getElementById('btn-skip-tut-top').classList.add('hidden');
+    }
+
+    _refreshLevelButtons() {
+      const maxUnlocked = Settings.data.unlockedLevel;
+      document.querySelectorAll('.lvl-btn').forEach((btn) => {
+        const idx = parseInt(btn.dataset.lvl, 10);
+        const locked = idx > maxUnlocked;
+        btn.classList.toggle('locked', locked);
+        btn.classList.toggle('active', idx === this.selectedLevelIdx);
+      });
+    }
+
+    _refreshControlsHints() {
+      const S = Settings;
+      const strip = document.getElementById('title-controls-strip');
+      if (strip) {
+        strip.innerHTML = `
+          <span><b>Mover:</b> ${S.getLabel('left')}${S.getLabel('up')}${S.getLabel('down')}${S.getLabel('right')}</span>
+          <span><b>Golpe/Agarrar:</b> ${S.getLabel('punch')}</span>
+          <span><b>Patada/Lanzar:</b> ${S.getLabel('kick')}</span>
+          <span><b>Esquive:</b> ${S.getLabel('dash')}</span>
+          <span><b>HYPE:</b> ${S.getLabel('hype')}</span>
+          <span><b>Saltar:</b> ${S.getLabel('jump')}</span>
+        `;
+      }
+      const footer = document.getElementById('footer-keys-hint');
+      if (footer) {
+        footer.innerHTML = `Esquive: <b>${S.getLabel('dash')}</b> · HYPE: <b>${S.getLabel('hype')}</b> · Combos: <b>${S.getLabel('punch')} / ${S.getLabel('kick')}</b> (remapeables en ⚙ Opciones)`;
+      }
     }
 
     _bindUI() {
-      // Difficulty buttons
+      // Difficulty
       document.querySelectorAll('.diff-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
@@ -99,50 +160,156 @@
         });
       });
 
+      // Level selector
+      document.querySelectorAll('.lvl-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.lvl, 10);
+          if (idx > Settings.data.unlockedLevel) return;
+          this.selectedLevelIdx = idx;
+          this._refreshLevelButtons();
+        });
+      });
+
+      // Play / Tutorial
       document.getElementById('btn-play').addEventListener('click', () => {
         audio.init();
-        this.startNewGame();
+        const lvl = this.cheats.skipToBossLevel !== null ? this.cheats.skipToBossLevel : this.selectedLevelIdx;
+        this.startCampaign(lvl, false);
       });
 
-      document.getElementById('btn-how').addEventListener('click', () => {
-        this._showOverlay('overlay-controls');
+      document.getElementById('btn-tutorial').addEventListener('click', () => {
+        audio.init();
+        this.startTutorial();
       });
 
+      document.getElementById('btn-skip-tut-top').addEventListener('click', () => {
+        if (this.mode === 'tutorial') {
+          Tutorial.stop();
+          document.getElementById('btn-skip-tut-top').classList.add('hidden');
+          this.startCampaign(0, false);
+        }
+      });
+
+      // Options modal
+      const openOptions = (returnTo) => {
+        this.prevOverlayReturn = returnTo;
+        if (this.mode === 'playing') this.mode = 'paused';
+        this._syncOptionsUI();
+        this._showOverlay('overlay-options');
+      };
+      document.getElementById('btn-options').addEventListener('click', () => openOptions('title'));
+      document.getElementById('btn-options-top').addEventListener('click', () => {
+        openOptions(this.mode === 'title' ? 'title' : 'playing');
+      });
+      document.getElementById('btn-pause-options').addEventListener('click', () => openOptions('pause'));
+
+      document.getElementById('btn-close-options').addEventListener('click', () => {
+        this.listeningKeyAction = null;
+        if (this.prevOverlayReturn === 'title') this._showOverlay('overlay-title');
+        else if (this.prevOverlayReturn === 'pause') this._showOverlay('overlay-pause');
+        else {
+          this.mode = 'playing';
+          this._showOverlay(null);
+        }
+      });
+
+      // Graphics buttons
+      document.querySelectorAll('.gfx-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          Settings.data.graphics = btn.dataset.gfx;
+          Settings.save();
+          this._syncOptionsUI();
+        });
+      });
+
+      // Volume sliders
+      ['master', 'music', 'sfx', 'ui'].forEach((k) => {
+        const slider = document.getElementById('vol-' + k);
+        slider.addEventListener('input', () => {
+          Settings.data.volumes[k] = parseInt(slider.value, 10) / 100;
+          document.getElementById('val-' + k).textContent = slider.value + '%';
+          Settings.save();
+          if (k === 'ui') audio.playSoftPop();
+        });
+      });
+
+      // Keybind presets
+      document.getElementById('btn-preset-classic').addEventListener('click', () => {
+        Settings.applyPreset('classic');
+        this._syncOptionsUI();
+      });
+      document.getElementById('btn-preset-wasd').addEventListener('click', () => {
+        Settings.applyPreset('wasd');
+        this._syncOptionsUI();
+      });
+
+      // Achievements modal
+      const openAch = (returnTo) => {
+        this.prevOverlayReturn = returnTo;
+        if (this.mode === 'playing') this.mode = 'paused';
+        this._renderAchievements();
+        this._showOverlay('overlay-achievements');
+      };
+      document.getElementById('btn-achievements').addEventListener('click', () => openAch('title'));
+      document.getElementById('btn-ach-top').addEventListener('click', () => {
+        openAch(this.mode === 'title' ? 'title' : 'playing');
+      });
+      document.getElementById('btn-close-ach').addEventListener('click', () => {
+        if (this.prevOverlayReturn === 'title') this._showOverlay('overlay-title');
+        else {
+          this.mode = 'playing';
+          this._showOverlay(null);
+        }
+      });
+
+      // Cheats
       document.getElementById('btn-cheats').addEventListener('click', () => {
         this._showOverlay('overlay-cheats');
         document.getElementById('cheat-input').focus();
       });
-
       document.querySelectorAll('.close-modal-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this._showOverlay('overlay-title');
-        });
+        btn.addEventListener('click', () => this._showOverlay('overlay-title'));
       });
 
-      // Cheats
       const applyCheat = () => {
         const input = document.getElementById('cheat-input');
         const fb = document.getElementById('cheat-feedback');
         const code = (input.value || '').trim().toUpperCase();
         input.value = '';
-        if (code === 'COMBOS' || code === 'BASURA' || code === 'FELICIA' || code === 'BIGDADDY') {
+        if (code === 'COMBOS' || code === 'FELICIA' || code === 'BIGDADDY') {
           this.cheats.allCombos = true;
           fb.textContent = '✅ ¡Poder por Felicia Smoke! Todos los combos desbloqueados.';
           audio.playUnlock();
         } else if (code === 'INMORTAL' || code === 'DIOS') {
           this.cheats.godMode = true;
-          fb.textContent = '✅ ¡Modo INMORTAL activado! Nada puede tumbarte.';
+          fb.textContent = '✅ ¡Modo INMORTAL activado!';
           audio.playUnlock();
-        } else if (code === 'JEFE' || code === 'BOSS') {
-          this.cheats.skipToBoss = true;
+        } else if (code === 'TODOS' || code === 'NIVELES') {
+          Settings.unlockLevel(2);
+          fb.textContent = '✅ ¡Los 3 niveles desbloqueados en el selector!';
+          audio.playUnlock();
+        } else if (code === 'PALIPA' || code === 'JEFE') {
+          this.cheats.skipToBossLevel = 0;
           this.cheats.allCombos = true;
-          fb.textContent = '✅ ¡Salto directo al Jefe Final (con todos los combos)!';
+          fb.textContent = '🌶️ ¡Salto directo a la escena y pelea contra PALIPA!';
+          audio.playBossRoar();
+        } else if (code === 'CLUB' || code === 'SMOKE') {
+          this.cheats.skipToBossLevel = 1;
+          this.cheats.allCombos = true;
+          Settings.unlockLevel(1);
+          fb.textContent = '🍑 ¡Salto directo a la escena y pelea contra FELICIA SMOKE!';
+          audio.playBossRoar();
+        } else if (code === 'GHIBLI') {
+          this.cheats.skipToBossLevel = 2;
+          this.cheats.allCombos = true;
+          Settings.unlockLevel(2);
+          fb.textContent = '🎧 ¡Salto directo a la escena y pelea contra el PROFESOR GHIBLI!';
           audio.playBossRoar();
         } else if (code === 'RESET') {
-          this.cheats = { allCombos: false, godMode: false, skipToBoss: false };
+          this.cheats = { allCombos: false, godMode: false, skipToBossLevel: null };
           fb.textContent = '🔄 Todas las claves reiniciadas.';
         } else {
-          fb.textContent = '❌ Clave inválida. Prueba FELICIA, COMBOS, INMORTAL o JEFE.';
+          fb.textContent = '❌ Prueba FELICIA, INMORTAL, TODOS, PALIPA, CLUB o GHIBLI.';
           audio.playHurt();
         }
       };
@@ -151,60 +318,92 @@
         if (e.key === 'Enter') applyCheat();
       });
 
-      // Top bar controls
-      const btnScheme = document.getElementById('btn-scheme');
-      btnScheme.addEventListener('click', () => {
-        this.controlScheme = this.controlScheme === 'classic' ? 'wasd' : 'classic';
-        btnScheme.textContent = this.controlScheme === 'classic' ? '🎮 Flechas+A/S' : '🎮 WASD+J/K';
-        btnScheme.blur();
-      });
-
-      const btnMusic = document.getElementById('btn-music');
-      btnMusic.addEventListener('click', () => {
-        audio.musicEnabled = !audio.musicEnabled;
-        btnMusic.textContent = audio.musicEnabled ? '🎵 Música: ON' : '🎵 Música: OFF';
-        if (!audio.musicEnabled) audio.stopMusic();
-        else if (this.mode === 'playing') {
-          const isBoss = this.activeEncounter && this.activeEncounter.isBoss;
-          audio.startMusic(isBoss ? 'boss' : 'street');
-        }
-        btnMusic.blur();
-      });
-
-      const btnSfx = document.getElementById('btn-sfx');
-      btnSfx.addEventListener('click', () => {
-        audio.sfxEnabled = !audio.sfxEnabled;
-        btnSfx.textContent = audio.sfxEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
-        btnSfx.blur();
-      });
-
+      // Quick Combos / Fullscreen
       document.getElementById('btn-combos-quick').addEventListener('click', () => {
-        if (this.mode === 'playing') this.togglePause();
-        else if (this.mode === 'paused') this.togglePause();
+        if (this.mode === 'playing' || this.mode === 'paused') this.togglePause();
         else {
           this._renderComboBook();
           this._showOverlay('overlay-pause');
         }
       });
-
       document.getElementById('btn-fullscreen').addEventListener('click', () => {
         const el = document.getElementById('stage-wrap');
-        if (!document.fullscreenElement) {
-          el.requestFullscreen?.().catch(() => {});
-        } else {
-          document.exitFullscreen?.().catch(() => {});
-        }
+        if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
       });
 
-      // Pause & End buttons
+      // Pause / Level clear / End buttons
       document.getElementById('btn-resume').addEventListener('click', () => {
         if (this.mode === 'paused') this.togglePause();
         else this._showOverlay('overlay-title');
       });
-      document.getElementById('btn-restart').addEventListener('click', () => this.startNewGame());
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        this.startCampaign(this.currentLevelIdx, false);
+      });
       document.getElementById('btn-to-title').addEventListener('click', () => this.returnToTitle());
-      document.getElementById('btn-end-retry').addEventListener('click', () => this.startNewGame());
+      document.getElementById('btn-next-level').addEventListener('click', () => {
+        this.startCampaign(this.currentLevelIdx + 1, true);
+      });
+      document.getElementById('btn-end-retry').addEventListener('click', () => {
+        this.startCampaign(this.currentLevelIdx, false);
+      });
       document.getElementById('btn-end-menu').addEventListener('click', () => this.returnToTitle());
+    }
+
+    _syncOptionsUI() {
+      const S = Settings.data;
+      document.querySelectorAll('.gfx-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.gfx === S.graphics);
+      });
+      ['master', 'music', 'sfx', 'ui'].forEach((k) => {
+        const pct = Math.round(S.volumes[k] * 100);
+        document.getElementById('vol-' + k).value = pct;
+        document.getElementById('val-' + k).textContent = pct + '%';
+      });
+
+      const actions = [
+        ['left', 'Izquierda'],
+        ['right', 'Derecha'],
+        ['up', 'Arriba'],
+        ['down', 'Abajo'],
+        ['punch', 'Golpe/Agarrar'],
+        ['kick', 'Patada/Lanzar'],
+        ['jump', 'Saltar'],
+        ['dash', 'Esquive (Dash)'],
+        ['hype', 'Activar HYPE'],
+        ['pause', 'Pausa']
+      ];
+      const list = document.getElementById('keybind-list');
+      list.innerHTML = '';
+      actions.forEach(([act, lbl]) => {
+        const row = document.createElement('div');
+        row.className = 'kb-row';
+        const isListening = this.listeningKeyAction === act;
+        row.innerHTML = `<span>${lbl}</span><button class="kb-btn ${isListening ? 'listening' : ''}" data-act="${act}">${isListening ? '...' : Settings.getLabel(act)}</button>`;
+        row.querySelector('button').addEventListener('click', () => {
+          this.listeningKeyAction = act;
+          document.getElementById('keybind-status').textContent = `Pulsa una nueva tecla para "${lbl}"...`;
+          this._syncOptionsUI();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    _renderAchievements() {
+      const list = document.getElementById('ach-list');
+      list.innerHTML = '';
+      Achievements.getAll().forEach((a) => {
+        const card = document.createElement('div');
+        card.className = 'ach-card' + (a.unlocked ? '' : ' locked');
+        card.innerHTML = `
+          <div class="ach-icon">${a.icon}</div>
+          <div>
+            <div class="ach-title">${a.title}</div>
+            <div class="ach-desc">${a.desc}</div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
     }
 
     _showOverlay(id) {
@@ -214,149 +413,227 @@
 
     _bindInput() {
       window.addEventListener('keydown', (e) => {
-        // Don't hijack typing in cheat input
         if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+        // Live key remapping capture!
+        if (this.listeningKeyAction) {
+          e.preventDefault();
+          Settings.setKeybind(this.listeningKeyAction, e.code);
+          document.getElementById('keybind-status').textContent = `✅ Tecla asignada: ${Settings.getLabel(this.listeningKeyAction)}`;
+          this.listeningKeyAction = null;
+          this._syncOptionsUI();
+          return;
+        }
 
         const code = e.code;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
           e.preventDefault();
         }
 
-        if (code === 'KeyP' || code === 'Escape') {
-          if (this.mode === 'playing' || this.mode === 'paused') {
-            this.togglePause();
-          }
-          return;
-        }
-        if (code === 'KeyM') {
-          document.getElementById('btn-music').click();
-          return;
-        }
         if (code === 'KeyF') {
           document.getElementById('btn-fullscreen').click();
           return;
         }
 
-        // Skip intro
+        if (this.mode === 'boss_vs' && (code === 'Enter' || code === 'Space')) {
+          BossCutscene.skip();
+          return;
+        }
+
         if (this.mode === 'intro' && (code === 'Enter' || code === 'Space')) {
           this._finishIntro();
           return;
         }
 
-        if (this.mode !== 'playing') return;
+        if (Settings.matches('pause', code)) {
+          if (this.mode === 'playing' || this.mode === 'paused') {
+            this.togglePause();
+          }
+          return;
+        }
 
-        const isFirstPress = !this.keys[code];
+        if (this.mode !== 'playing' && this.mode !== 'tutorial') return;
+
+        const isFirst = !this.keys[code];
         this.keys[code] = true;
+        if (!isFirst) return;
 
-        if (!isFirstPress) return;
-
-        // Detect double-tap left/right for Sprint!
-        const leftKey = this.controlScheme === 'classic' ? 'ArrowLeft' : 'KeyA';
-        const rightKey = this.controlScheme === 'classic' ? 'ArrowRight' : 'KeyD';
-        if (code === leftKey || code === rightKey) {
-          const dir = code === rightKey ? 1 : -1;
+        // Double-tap left/right to Sprint
+        if (Settings.matches('left', code) || Settings.matches('right', code)) {
+          const dir = Settings.matches('right', code) ? 1 : -1;
           if (this.lastTapDir === dir && this.time - this.lastTapTime < CONST.DOUBLE_TAP_WINDOW) {
             this.player.isRunning = true;
+            if (this.mode === 'tutorial') this._tutorialEvent('sprinted');
           }
           this.lastTapDir = dir;
           this.lastTapTime = this.time;
         }
 
-        // Attack A (Punch / Grab)
-        const isPunch =
-          (this.controlScheme === 'classic' && (code === 'KeyA' || code === 'KeyJ')) ||
-          (this.controlScheme === 'wasd' && code === 'KeyJ');
-        // Attack S (Kick / Throw)
-        const isKick =
-          (this.controlScheme === 'classic' && (code === 'KeyS' || code === 'KeyK')) ||
-          (this.controlScheme === 'wasd' && code === 'KeyK');
-        // Jump
-        const isJump =
-          code === 'Space' ||
-          (this.controlScheme === 'classic' && (code === 'KeyD' || code === 'KeyL')) ||
-          (this.controlScheme === 'wasd' && code === 'KeyL');
-
-        if (isPunch) this._handlePlayerAction('A');
-        else if (isKick) this._handlePlayerAction('S');
-        else if (isJump) this._handlePlayerJump();
+        if (Settings.matches('dash', code)) {
+          this._handlePlayerDash();
+        } else if (Settings.matches('hype', code)) {
+          this._handleActivateHype();
+        } else if (Settings.matches('punch', code)) {
+          this._handlePlayerAction('A');
+        } else if (Settings.matches('kick', code)) {
+          this._handlePlayerAction('S');
+        } else if (Settings.matches('jump', code)) {
+          this._handlePlayerJump();
+        }
       });
 
       window.addEventListener('keyup', (e) => {
         this.keys[e.code] = false;
-        const leftKey = this.controlScheme === 'classic' ? 'ArrowLeft' : 'KeyA';
-        const rightKey = this.controlScheme === 'classic' ? 'ArrowRight' : 'KeyD';
-        if (!this.keys[leftKey] && !this.keys[rightKey]) {
+        if (!this._isHeld('left') && !this._isHeld('right')) {
           if (this.player) this.player.isRunning = false;
         }
       });
     }
 
-    startNewGame() {
+    _isHeld(action) {
+      const bound = Settings.data.keybinds[action];
+      if (this.keys[bound]) return true;
+      if (action === 'dash' && bound === 'ShiftLeft' && this.keys['ShiftRight']) return true;
+      return false;
+    }
+
+    startTutorial() {
+      this.currentLevelIdx = 0;
+      this.currentLevel = LEVELS[0];
       const diff = CONST.DIFFICULTY[this.difficulty];
       this.player = Entities.createPlayer(diff);
-      this.enemies = [];
-      this.props = Entities.buildInitialStreetProps();
+      this.player.state = 'idle';
+      this.player.x = 220;
+      this.player.y = 405;
+      this.enemies = [Entities.createEnemy('dummy', 470, 405, diff)];
+      this.props = [Entities.createProp('trashcan', 340, 355)];
       this.projectiles = [];
       this.fx = [];
       this.texts = [];
-      this.score = 0;
-      this.koCount = 0;
-      this.maxComboHits = 0;
+      this.bills = [];
+      this.camX = 0;
+      this.camLockX = 0;
+      this.goPendingX = null;
+      this.unlockedCombos = new Set(['spit']);
+      Style.reset();
+      Tutorial.start();
+      this.mode = 'tutorial';
+      this._showOverlay(null);
+      document.getElementById('btn-skip-tut-top').classList.remove('hidden');
+      audio.startMusic('street');
+    }
+
+    _tutorialEvent(flag) {
+      if (this.mode !== 'tutorial') return;
+      const done = Tutorial.record(flag, audio);
+      if (done) {
+        Achievements.unlock('tut_grad');
+        document.getElementById('btn-skip-tut-top').classList.add('hidden');
+        this._spawnFloatingText(this.player.x, this.player.y - 135, '¡TUTORIAL COMPLETADO!', '#53fc18', 26);
+        setTimeout(() => {
+          if (this.mode === 'tutorial') this.startCampaign(0, false);
+        }, 1200);
+      }
+    }
+
+    startCampaign(levelIdx = 0, keepProgress = false) {
+      Tutorial.stop();
+      document.getElementById('btn-skip-tut-top').classList.add('hidden');
+
+      this.currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIdx));
+      this.currentLevel = LEVELS[this.currentLevelIdx];
+      const diff = CONST.DIFFICULTY[this.difficulty];
+
+      const prevScore = keepProgress ? this.score : 0;
+      const prevKO = keepProgress ? this.koCount : 0;
+      const prevCombos = keepProgress ? new Set(this.unlockedCombos) : new Set(['spit']);
+
+      this.player = Entities.createPlayer(diff);
+      this.enemies = [];
+      this.props = Entities.buildPropsForLevel(this.currentLevel);
+      this.projectiles = [];
+      this.fx = [];
+      this.texts = [];
+      this.bills = [];
+
+      this.score = prevScore;
+      this.koCount = prevKO;
+      if (!keepProgress) this.maxComboHits = 0;
       this.hitCounter = 0;
       this.hitCounterTimer = 0;
       this.inputBuffer = [];
       this.inputBufferTimer = 0;
-      this.unlockedCombos = new Set();
+      this.unlockedCombos = prevCombos;
+      if (this.currentLevelIdx >= 1) {
+        ['spit', 'burp', 'fart', 'booger', 'belly'].forEach((c) => this.unlockedCombos.add(c));
+      }
+      if (this.currentLevelIdx >= 2) {
+        COMBOS.forEach((c) => this.unlockedCombos.add(c.id));
+      }
+      if (this.cheats.allCombos) {
+        COMBOS.forEach((c) => this.unlockedCombos.add(c.id));
+      }
+
+      Style.reset();
       this.encountersDone = new Set();
       this.activeEncounter = null;
       this.activeWaveIdx = 0;
       this.camX = 0;
       this.camLockX = null;
-      this.goArrowTimer = 0;
+      this.goPendingX = null;
       this.unlockBanner = null;
       this.reactionCutIn = null;
       this.faceOverride = null;
       this.speech = null;
       this.keys = {};
 
-      if (this.cheats.allCombos) {
-        COMBOS.forEach((c) => this.unlockedCombos.add(c.id));
-      }
-
       this._showOverlay(null);
 
-      if (this.cheats.skipToBoss) {
-        // Jump straight to boss arena!
-        CONST.ENCOUNTERS.forEach((enc) => {
+      // Jump straight to boss if cheat active for this level
+      if (this.cheats.skipToBossLevel === this.currentLevelIdx) {
+        this.currentLevel.encounters.forEach((enc) => {
           if (!enc.isBoss) this.encountersDone.add(enc.id);
         });
+        const bossEnc = this.currentLevel.encounters.find((e) => e.isBoss);
         this.player.state = 'idle';
-        this.player.x = 4120;
+        this.player.x = bossEnc.triggerX - 40;
         this.player.y = 415;
-        this.camX = 3940;
+        this.camX = bossEnc.lockX;
         this.mode = 'playing';
-        audio.startMusic('boss');
+        audio.startMusic(this.currentLevel.music);
         return;
       }
 
-      // Start classic Hobo alley wake-up intro!
-      this.mode = 'intro';
-      this.introStep = 0;
-      this.introTimer = 0;
-      this.player.x = 128;
-      this.player.y = 392;
-      this.player.facing = 1;
-      this.player.state = 'sleep';
-      this.introCop = Entities.createEnemy('cop', 560, 396, diff);
-      this.introCop.facing = -1;
-      this.enemies.push(this.introCop);
-      audio.startMusic('street');
+      // Level 1 starts with the classic Felicia Smoke dream intro in the alley!
+      if (this.currentLevelIdx === 0) {
+        this.mode = 'intro';
+        this.introStep = 0;
+        this.introTimer = 0;
+        this.player.x = 128;
+        this.player.y = 398;
+        this.player.facing = 1;
+        this.player.state = 'sleep';
+        this.introCop = Entities.createEnemy('night_cop', 560, 402, diff);
+        this.introCop.facing = -1;
+        this.enemies.push(this.introCop);
+        audio.startMusic('street');
+      } else {
+        // Levels 2 & 3 start directly in action!
+        this.mode = 'playing';
+        this.player.state = 'idle';
+        this.player.x = 150;
+        this.player.y = 410;
+        this._spawnFloatingText(this.player.x + 80, 220, this.currentLevel.title, '#ffd23f', 30);
+        audio.startMusic(this.currentLevel.music);
+      }
     }
 
     returnToTitle() {
+      Tutorial.stop();
       audio.stopMusic();
       this.mode = 'title';
       this._setupTitleScene();
+      this._refreshLevelButtons();
       this._showOverlay('overlay-title');
     }
 
@@ -380,7 +657,7 @@
         card.className = 'combo-card' + (unlocked ? '' : ' locked');
         const keysHtml = c.seq
           .map((k) => {
-            const label = this.controlScheme === 'classic' ? k : (k === 'A' ? 'J' : 'K');
+            const label = k === 'A' ? Settings.getLabel('punch') : Settings.getLabel('kick');
             return `<span class="combo-key key-${k}">${label}</span>`;
           })
           .join('');
@@ -389,7 +666,7 @@
             <span class="combo-name">${unlocked ? c.name : '??? (BLOQUEADO)'}</span>
             <div class="combo-keys">${unlocked ? keysHtml : '<span class="combo-key">?</span>'}</div>
           </div>
-          <div class="combo-desc">${unlocked ? c.desc : 'Avanza y derrota oleadas en la calle para desbloquearlo.'}</div>
+          <div class="combo-desc">${unlocked ? c.desc : 'Avanza y derrota oleadas para desbloquearlo.'}</div>
         `;
         el.appendChild(card);
       });
@@ -400,17 +677,17 @@
       this.mode = 'playing';
       this.player.state = 'idle';
       this.speech = null;
-      // Lock into first encounter with that exact cop!
-      const enc0 = CONST.ENCOUNTERS[0];
+      Achievements.unlock('wake_up');
+      const enc0 = this.currentLevel.encounters[0];
       this.activeEncounter = enc0;
       this.activeWaveIdx = 0;
       this.camLockX = enc0.lockX;
       if (!this.introCop || !this.enemies.includes(this.introCop)) {
         const diff = CONST.DIFFICULTY[this.difficulty];
-        this.introCop = Entities.createEnemy('cop', 420, 400, diff);
+        this.introCop = Entities.createEnemy('night_cop', 420, 405, diff);
         this.enemies.push(this.introCop);
       }
-      this._spawnFloatingText(this.player.x, this.player.y - 125, '¡POR FELICIA!', '#ff6eb4', 28);
+      this._spawnFloatingText(this.player.x, this.player.y - 128, '¡POR FELICIA!', '#ff6eb4', 28);
     }
 
     _updateIntro(dt) {
@@ -420,9 +697,7 @@
         this._finishIntro();
         return;
       }
-
       if (this.introStep === 0) {
-        // Cop walks up to sleeping Hobo
         cop.x -= 130 * dt;
         cop.vx = -130;
         if (cop.x <= 215) {
@@ -437,7 +712,6 @@
         }
       } else if (this.introStep === 1) {
         if (this.introTimer > 1.7) {
-          // Cop pokes Hobo!
           cop.state = 'attack';
           cop.attackType = 'baton';
           cop.attackProgress = 0.5;
@@ -462,7 +736,6 @@
           this.introTimer = 0;
         }
       } else if (this.introStep === 3) {
-        // Hobo hops up angrily
         if (this.player.z > 0 || this.player.vz > 0) {
           this.player.z += this.player.vz * dt;
           this.player.vz -= CONST.GRAVITY * dt;
@@ -471,10 +744,33 @@
             this.player.vz = 0;
           }
         }
-        if (this.introTimer > 1.55) {
-          this._finishIntro();
-        }
+        if (this.introTimer > 1.65) this._finishIntro();
       }
+    }
+
+    _handlePlayerDash() {
+      const p = this.player;
+      if (p.dashCd > 0 || p.dashTimer > 0 || ['hurt', 'knockback', 'down', 'dead', 'combo'].includes(p.state)) return;
+      p.dashTimer = 0.25;
+      p.dashCd = 0.62;
+      p.invulnTimer = Math.max(p.invulnTimer, 0.30);
+      p.state = 'idle';
+      p.vx = p.facing * 590;
+      p.vy = 0;
+      audio.playDash();
+      Lighting.addTransientLight(p.x, p.y - 50, 140, 255, 210, 74, 0.9, 0.22);
+      if (this.mode === 'tutorial') this._tutorialEvent('dodged');
+    }
+
+    _handleActivateHype() {
+      const p = this.player;
+      if (p.hype < p.maxHype || p.hypeTimer > 0 || p.state === 'dead') return;
+      p.hype = 0;
+      p.hypeTimer = 8.0;
+      audio.playHype();
+      this._addShake(0.25, 7);
+      this._spawnFloatingText(p.x, p.y - 135, '⚡ ¡MODO BIG DADDY! ⚡', '#ffd23f', 28);
+      Lighting.addTransientLight(p.x, p.y - 60, 280, 255, 214, 74, 1.3, 0.5);
     }
 
     _handlePlayerJump() {
@@ -489,30 +785,44 @@
       const p = this.player;
       if (['hurt', 'knockback', 'down', 'dead', 'combo'].includes(p.state)) return;
 
-      // If holding a prop, throw it!
+      // Throw grabbed enemy!
+      if (p.grabbedEnemy) {
+        this._throwGrabbedEnemy();
+        return;
+      }
+
+      // Throw held prop!
       if (p.heldProp) {
         this._throwHeldProp();
         return;
       }
 
-      // If pressing A on ground near a food or prop, pick it up!
+      // On ground pressing A: check grab food/prop OR grab nearby stunned/dummy enemy!
       if (btn === 'A' && p.z === 0 && p.state === 'idle') {
-        const nearby = this._findNearbyProp(p);
-        if (nearby) {
-          if (nearby.isFood) {
-            this._eatFood(nearby);
+        const nearbyProp = this._findNearbyProp(p);
+        if (nearbyProp) {
+          if (nearbyProp.isFood) {
+            this._eatFood(nearbyProp);
             return;
           } else {
-            p.heldProp = nearby;
-            this.props = this.props.filter((pr) => pr !== nearby);
+            p.heldProp = nearbyProp;
+            this.props = this.props.filter((pr) => pr !== nearbyProp);
             audio.playPickup();
-            this._spawnFloatingText(p.x, p.y - 105, '¡AGARRADO!', '#ffe259', 18);
+            this._spawnFloatingText(p.x, p.y - 115, '¡AGARRADO!', '#ffe259', 18);
             return;
           }
         }
+        const grabbable = this._findGrabbableEnemy(p);
+        if (grabbable) {
+          p.grabbedEnemy = grabbable;
+          grabbable.state = 'grabbed';
+          audio.playGrab();
+          this._spawnFloatingText(p.x, p.y - 120, '¡TE TENGO!', '#ffd23f', 20);
+          return;
+        }
       }
 
-      // Jumping attack!
+      // Air kick
       if (p.z > 8) {
         if (p.state !== 'attack') {
           p.state = 'attack';
@@ -526,15 +836,13 @@
         return;
       }
 
-      // Allow cancelling late part of basic attack into combo!
-      if (p.state === 'attack' && p.attackProgress < 0.45) return;
+      if (p.state === 'attack' && p.attackProgress < 0.42) return;
 
       // Push into combo buffer
       this.inputBuffer.push(btn);
       if (this.inputBuffer.length > 5) this.inputBuffer.shift();
       this.inputBufferTimer = CONST.COMBO_WINDOW;
 
-      // Check unlockable Hobo combos!
       const matched = matchCombo(this.inputBuffer, this.unlockedCombos);
       if (matched) {
         this._triggerSpecialCombo(matched);
@@ -543,7 +851,6 @@
         return;
       }
 
-      // Running attack!
       if (p.isRunning && Math.abs(p.vx) > 120) {
         p.state = 'attack';
         p.attackType = 'dash_kick';
@@ -557,7 +864,6 @@
         return;
       }
 
-      // Standard Punch / Kick
       p.state = 'attack';
       p.attackProgress = 0;
       p.attackHitDone = false;
@@ -565,17 +871,46 @@
         p.punchStep = (p.punchStep + 1) % 3;
         if (p.punchStep === 0) {
           p.attackType = 'heavy';
-          p.attackDur = 0.28;
+          p.attackDur = 0.29;
         } else {
           p.attackType = p.punchStep === 1 ? 'punch1' : 'punch2';
           p.attackDur = 0.21;
         }
       } else {
         p.attackType = 'kick';
-        p.attackDur = 0.29;
+        p.attackDur = 0.28;
       }
       p.stateTimer = p.attackDur;
       audio.playWhoosh();
+    }
+
+    _findGrabbableEnemy(p) {
+      for (const e of this.enemies) {
+        if (e.isBoss || e.state === 'dead' || e.state === 'down' || e.state === 'grabbed') continue;
+        const canGrab = e.stunTimer > 0 || (this.mode === 'tutorial' && Tutorial.stepIndex === 3);
+        if (!canGrab) continue;
+        if (Math.abs(e.x - p.x) < 68 && Math.abs(e.y - p.y) < 38) {
+          return e;
+        }
+      }
+      return null;
+    }
+
+    _throwGrabbedEnemy() {
+      const p = this.player;
+      const e = p.grabbedEnemy;
+      p.grabbedEnemy = null;
+      e.state = 'thrown';
+      e.x = p.x + p.facing * 32;
+      e.y = p.y;
+      e.z = 56;
+      e.vx = p.facing * 560;
+      e.vz = 230;
+      e.stunTimer = 0;
+      e.thrownHitIds = new Set([e.id]);
+      audio.playWhoosh();
+      this._spawnFloatingText(p.x, p.y - 125, '¡A VOLAR!', '#ffd23f', 22);
+      if (this.mode === 'tutorial') this._tutorialEvent('grabbedAndThrew');
     }
 
     _triggerSpecialCombo(combo) {
@@ -587,9 +922,11 @@
       p.vx = 0;
       p.vy = 0;
 
-      this._spawnFloatingText(p.x, p.y - 132, combo.shout, combo.color, 26);
+      Achievements.recordComboUsed(combo.id);
+      if (this.mode === 'tutorial') this._tutorialEvent('didCombo');
 
-      // Show expressive close-up face cut-in & HUD face override!
+      this._spawnFloatingText(p.x, p.y - 134, combo.shout, combo.color, 26);
+
       const faceMap = {
         spit: { faceKey: 'face_burp', bg: '#7bd62b' },
         burp: { faceKey: 'face_burp', bg: '#6ac41f' },
@@ -603,10 +940,12 @@
         faceKey: fm.faceKey,
         label: combo.shout,
         bg: fm.bg,
-        timer: 1.05,
-        maxTimer: 1.05
+        timer: 1.0,
+        maxTimer: 1.0
       };
-      this.faceOverride = { key: fm.faceKey, timer: 1.15 };
+      this.faceOverride = { key: fm.faceKey, timer: 1.1 };
+
+      const hypeMult = p.hypeTimer > 0 ? 1.32 : 1.0;
 
       if (combo.id === 'spit') {
         p.attackDur = 0.34;
@@ -614,13 +953,15 @@
         audio.playSpit();
         this.projectiles.push({
           kind: 'spit',
+          fromPlayer: true,
+          moveTag: 'combo_spit',
           x: p.x + p.facing * 28,
           y: p.y,
           z: 86,
           vx: p.facing * 680,
           vy: 0,
           facing: p.facing,
-          dmg: combo.damage,
+          dmg: Math.round(combo.damage * hypeMult),
           knockback: combo.knockback,
           pierce: false,
           life: 0.9,
@@ -634,13 +975,15 @@
         this._addShake(0.22, 6);
         this.projectiles.push({
           kind: 'burp',
+          fromPlayer: true,
+          moveTag: 'combo_burp',
           x: p.x + p.facing * 24,
           y: p.y,
           z: 84,
           vx: p.facing * 90,
           vy: 0,
           facing: p.facing,
-          dmg: combo.damage,
+          dmg: Math.round(combo.damage * hypeMult),
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
@@ -654,13 +997,15 @@
         audio.playFart();
         this.projectiles.push({
           kind: 'fart',
+          fromPlayer: true,
+          moveTag: 'combo_fart',
           x: p.x - p.facing * 32,
           y: p.y,
           z: 42,
           vx: -p.facing * 35,
           vy: 0,
           facing: p.facing,
-          dmg: combo.damage,
+          dmg: Math.round(combo.damage * hypeMult),
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
@@ -676,13 +1021,15 @@
         audio.playBooger();
         this.projectiles.push({
           kind: 'booger',
+          fromPlayer: true,
+          moveTag: 'combo_booger',
           x: p.x + p.facing * 28,
           y: p.y,
           z: 86,
           vx: p.facing * 620,
           vy: 0,
           facing: p.facing,
-          dmg: combo.damage,
+          dmg: Math.round(combo.damage * hypeMult),
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
@@ -704,6 +1051,8 @@
         this._addShake(0.35, 7);
         this.projectiles.push({
           kind: 'puke',
+          fromPlayer: true,
+          moveTag: 'combo_puke',
           owner: p,
           x: p.x + p.facing * 26,
           y: p.y,
@@ -711,7 +1060,7 @@
           vx: 0,
           vy: 0,
           facing: p.facing,
-          dmg: combo.damage,
+          dmg: Math.round(combo.damage * hypeMult),
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
@@ -727,9 +1076,7 @@
       let bestDist = 66;
       for (const prop of this.props) {
         if (prop.thrown) continue;
-        const dx = Math.abs(prop.x - p.x);
-        const dy = Math.abs(prop.y - p.y);
-        const d = Math.hypot(dx, dy * 1.4);
+        const d = Math.hypot(prop.x - p.x, (prop.y - p.y) * 1.4);
         if (d < bestDist) {
           bestDist = d;
           best = prop;
@@ -745,13 +1092,7 @@
       p.hp = Math.min(p.maxHp, p.hp + food.heal);
       const gained = p.hp - before;
       audio.playEat();
-      this._spawnFloatingText(
-        p.x,
-        p.y - 104,
-        gained > 0 ? `+${gained} HP!` : '¡QUÉ RICO!',
-        '#7cff54',
-        22
-      );
+      this._spawnFloatingText(p.x, p.y - 110, gained > 0 ? `+${gained} HP!` : '¡QUÉ RICO!', '#53fc18', 22);
       this.score += 100;
     }
 
@@ -770,16 +1111,21 @@
       prop.hitIds = new Set();
       this.props.push(prop);
       audio.playWhoosh();
-      this._spawnFloatingText(p.x, p.y - 110, '¡TOMA BASURA!', '#ffd147', 19);
+      this._spawnFloatingText(p.x, p.y - 115, '¡TOMA BASURA!', '#ffd147', 19);
+      if (this.mode === 'tutorial') this._tutorialEvent('grabbedAndThrew');
     }
 
     _update(dt) {
       this.time += dt;
+      Lighting.update(dt);
+      Achievements.update(dt, audio);
 
-      if (this.mode === 'title') {
+      if (this.mode === 'title' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'victory' || this.mode === 'levelclear') {
         return;
       }
-      if (this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'victory') {
+
+      if (this.mode === 'boss_vs') {
+        BossCutscene.update(dt);
         return;
       }
 
@@ -788,25 +1134,19 @@
         return;
       }
 
-      if (this.shakeTime > 0) {
-        this.shakeTime -= dt;
-      }
-
+      if (this.shakeTime > 0) this.shakeTime -= dt;
       if (this.speech) {
         this.speech.timer -= dt;
         if (this.speech.timer <= 0) this.speech = null;
       }
-
       if (this.unlockBanner) {
         this.unlockBanner.timer -= dt;
         if (this.unlockBanner.timer <= 0) this.unlockBanner = null;
       }
-
       if (this.reactionCutIn) {
         this.reactionCutIn.timer -= dt;
         if (this.reactionCutIn.timer <= 0) this.reactionCutIn = null;
       }
-
       if (this.faceOverride) {
         this.faceOverride.timer -= dt;
         if (this.faceOverride.timer <= 0) this.faceOverride = null;
@@ -818,47 +1158,68 @@
         return;
       }
 
-      // Combo input buffer decay
+      if (this.mode === 'tutorial') {
+        Tutorial.update(dt);
+      }
+
       if (this.inputBufferTimer > 0) {
         this.inputBufferTimer -= dt;
-        if (this.inputBufferTimer <= 0) {
-          this.inputBuffer = [];
-        }
+        if (this.inputBufferTimer <= 0) this.inputBuffer = [];
       }
-
       if (this.hitCounterTimer > 0) {
         this.hitCounterTimer -= dt;
-        if (this.hitCounterTimer <= 0) {
-          this.hitCounter = 0;
-        }
+        if (this.hitCounterTimer <= 0) this.hitCounter = 0;
       }
 
-      if (this.goArrowTimer > 0) {
-        this.goArrowTimer -= dt;
-      }
-
+      Style.update(dt);
       this._updatePlayer(dt);
-      this._updateEncounters();
+      if (this.mode === 'playing') this._updateEncounters();
       this._updateEnemies(dt);
       this._updateProps(dt);
       this._updateProjectiles(dt);
       this._updateFX(dt);
       this._updateCamera(dt);
+
+      // Clear vibrating GO arrow once player actually advances forward!
+      if (this.goPendingX !== null && this.player.x > this.goPendingX + 260) {
+        this.goPendingX = null;
+      }
     }
 
     _updatePlayer(dt) {
       const p = this.player;
       if (p.invulnTimer > 0) p.invulnTimer -= dt;
       if (p.hitFlash > 0) p.hitFlash -= dt;
+      if (p.dashCd > 0) p.dashCd -= dt;
+      if (p.hypeTimer > 0) {
+        p.hypeTimer -= dt;
+        if (p.hypeTimer < 0) p.hypeTimer = 0;
+      }
 
-      // Auto-eat food if walking directly over it!
+      // Sync grabbed enemy overhead
+      if (p.grabbedEnemy) {
+        p.grabbedEnemy.x = p.x + p.facing * 8;
+        p.grabbedEnemy.y = p.y;
+        p.grabbedEnemy.z = 92;
+      }
+
+      // Auto-eat food
       if (p.z < 12 && p.state !== 'dead') {
         for (const prop of this.props) {
-          if (prop.isFood && prop.z < 15 && Math.abs(prop.x - p.x) < 34 && Math.abs(prop.y - p.y) < 24) {
+          if (prop.isFood && prop.z < 15 && Math.abs(prop.x - p.x) < 36 && Math.abs(prop.y - p.y) < 26) {
             this._eatFood(prop);
             break;
           }
         }
+      }
+
+      // Dash motion
+      if (p.dashTimer > 0) {
+        p.dashTimer -= dt;
+        p.x += p.vx * dt;
+        p.vx *= Math.pow(0.18, dt);
+        this._clampEntityToBounds(p);
+        return;
       }
 
       // Gravity
@@ -868,21 +1229,20 @@
         if (p.z <= 0) {
           p.z = 0;
           p.vz = 0;
-          // Belly flop landing impact!
           if (p.state === 'combo' && p.activeCombo === 'belly' && !p.comboHitDone) {
             p.comboHitDone = true;
             this._executeBellySlamImpact();
           }
           if (p.state === 'knockback') {
             p.state = 'down';
-            p.stateTimer = 0.65;
+            p.stateTimer = 0.62;
             p.vx = 0;
             this._addShake(0.14, 5);
           }
         }
       }
 
-      if (p.state === 'dead') return;
+      if (p.state === 'dead' || p.state === 'victory') return;
 
       if (p.state === 'down') {
         p.stateTimer -= dt;
@@ -897,9 +1257,7 @@
         p.x += p.vx * dt;
         p.vx *= Math.pow(0.05, dt);
         p.stateTimer -= dt;
-        if (p.state === 'hurt' && p.stateTimer <= 0) {
-          p.state = 'idle';
-        }
+        if (p.state === 'hurt' && p.stateTimer <= 0) p.state = 'idle';
         this._clampEntityToBounds(p);
         return;
       }
@@ -927,7 +1285,6 @@
           p.x += p.vx * dt;
           p.vx *= Math.pow(0.2, dt);
         }
-        // Hit frame
         if (!p.attackHitDone && p.attackProgress >= 0.34) {
           p.attackHitDone = true;
           this._checkPlayerMeleeHit();
@@ -940,26 +1297,22 @@
         return;
       }
 
-      // Movement
       let mx = 0;
       let my = 0;
-      if (this.controlScheme === 'classic') {
-        if (this.keys['ArrowLeft']) mx -= 1;
-        if (this.keys['ArrowRight']) mx += 1;
-        if (this.keys['ArrowUp']) my -= 1;
-        if (this.keys['ArrowDown']) my += 1;
-      } else {
-        if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
-        if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
-        if (this.keys['KeyW'] || this.keys['ArrowUp']) my -= 1;
-        if (this.keys['KeyS'] || this.keys['ArrowDown']) my += 1;
-      }
+      if (this._isHeld('left')) mx -= 1;
+      if (this._isHeld('right')) mx += 1;
+      if (this._isHeld('up')) my -= 1;
+      if (this._isHeld('down')) my += 1;
 
       if (mx !== 0) p.facing = mx > 0 ? 1 : -1;
       if (mx === 0) p.isRunning = false;
+      if ((mx !== 0 || my !== 0) && this.mode === 'tutorial') {
+        this._tutorialEvent('moved');
+      }
 
-      const baseSpeedX = p.heldProp ? 195 : (p.isRunning ? 360 : 235);
-      const baseSpeedY = p.heldProp ? 130 : 165;
+      const hypeSpd = p.hypeTimer > 0 ? 1.32 : 1.0;
+      const baseSpeedX = (p.heldProp || p.grabbedEnemy ? 195 : (p.isRunning ? 365 : 240)) * hypeSpd;
+      const baseSpeedY = (p.heldProp || p.grabbedEnemy ? 135 : 175) * hypeSpd;
       p.vx = mx * baseSpeedX;
       p.vy = my * baseSpeedY;
 
@@ -969,35 +1322,53 @@
     }
 
     _clampEntityToBounds(e) {
-      const minX = this.camLockX !== null ? this.camLockX + 34 : Math.max(34, this.camX + 30);
+      const minX = this.camLockX !== null ? this.camLockX + 34 : Math.max(34, this.camX + 26);
       const maxX =
         this.camLockX !== null
           ? this.camLockX + CONST.WIDTH - 34
-          : CONST.WORLD_LENGTH - 34;
+          : this.currentLevel.length - 34;
       if (e.x < minX) e.x = minX;
       if (e.x > maxX) e.x = maxX;
-      if (e.y < CONST.LANE_MIN_Y) e.y = CONST.LANE_MIN_Y;
-      if (e.y > CONST.LANE_MAX_Y) e.y = CONST.LANE_MAX_Y;
+      const minY = this.currentLevel.laneMinY || 288;
+      const maxY = this.currentLevel.laneMaxY || 512;
+      if (e.y < minY) e.y = minY;
+      if (e.y > maxY) e.y = maxY;
     }
 
     _checkPlayerMeleeHit() {
       const p = this.player;
       const specMap = {
-        punch1: { reach: 76, dmg: 13, kb: 120, knock: false, heavy: false, breaksShield: false },
-        punch2: { reach: 80, dmg: 15, kb: 150, knock: false, heavy: false, breaksShield: false },
-        heavy: { reach: 84, dmg: 22, kb: 340, knock: true, heavy: true, breaksShield: true },
-        kick: { reach: 88, dmg: 19, kb: 290, knock: true, heavy: true, breaksShield: true },
-        dash_kick: { reach: 94, dmg: 26, kb: 430, knock: true, heavy: true, breaksShield: true },
-        jump_kick: { reach: 88, dmg: 22, kb: 350, knock: true, heavy: true, breaksShield: true }
+        punch1: { reach: 78, dmg: 13, kb: 120, knock: false, heavy: false, breaksShield: false },
+        punch2: { reach: 82, dmg: 15, kb: 150, knock: false, heavy: false, breaksShield: false },
+        heavy: { reach: 86, dmg: 24, kb: 340, knock: true, heavy: true, breaksShield: true },
+        kick: { reach: 90, dmg: 19, kb: 270, knock: false, heavy: true, breaksShield: true },
+        dash_kick: { reach: 96, dmg: 26, kb: 430, knock: true, heavy: true, breaksShield: true },
+        jump_kick: { reach: 90, dmg: 22, kb: 350, knock: true, heavy: true, breaksShield: true }
       };
       const atk = specMap[p.attackType] || specMap.punch1;
 
       for (const e of this.enemies) {
-        if (e.state === 'dead' || e.state === 'down' || e.invulnTimer > 0) continue;
+        if (e.state === 'dead' || e.state === 'down' || e.state === 'grabbed' || e.invulnTimer > 0) continue;
         const dx = (e.x - p.x) * p.facing;
         const dy = Math.abs(e.y - p.y);
         if (dx >= -14 && dx <= atk.reach && dy <= CONST.Z_HIT_TOLERANCE) {
-          this._damageEnemy(e, atk.dmg, p.facing * atk.kb, atk.knock, atk.heavy, atk.breaksShield);
+          if (this.mode === 'tutorial') {
+            if (p.attackType === 'kick' || p.attackType === 'dash_kick' || p.attackType === 'jump_kick') {
+              this._tutorialEvent('kicked');
+            } else {
+              this._tutorialEvent('punched');
+            }
+          }
+          const hypeMult = p.hypeTimer > 0 ? 1.32 : 1.0;
+          this._damageEnemy(
+            e,
+            Math.round(atk.dmg * hypeMult),
+            p.facing * atk.kb,
+            atk.knock,
+            atk.heavy,
+            atk.breaksShield,
+            p.attackType
+          );
         }
       }
     }
@@ -1013,68 +1384,95 @@
         const dist = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6);
         if (dist <= 165) {
           const dir = e.x >= p.x ? 1 : -1;
-          this._damageEnemy(e, combo.damage, dir * combo.knockback, true, true, true);
+          this._damageEnemy(e, combo.damage, dir * combo.knockback, true, true, true, 'combo_belly');
         }
       }
     }
 
-    _damageEnemy(e, dmg, kbX, knockdown, heavy, breaksShield) {
-      // Riot cop shield check (if facing the attack)
+    _damageEnemy(e, baseDmg, kbX, knockdown, heavy, breaksShield, moveTag = 'punch1') {
+      const p = this.player;
       const hitFromFront = (kbX > 0 && e.facing < 0) || (kbX < 0 && e.facing > 0);
+
       if (e.type === 'riot' && e.shieldHp > 0 && hitFromFront) {
         if (breaksShield) {
-          e.shieldHp -= dmg * 1.25;
+          e.shieldHp -= baseDmg * 1.25;
           audio.playShieldClang();
-          this._spawnStarburst(e.x - e.facing * 20, e.y - 52, '#73d2ff');
+          this._spawnStarburst(e.x - e.facing * 20, e.y - 54, '#38d9ff');
           if (e.shieldHp <= 0) {
             e.shieldHp = 0;
-            this._spawnFloatingText(e.x, e.y - 110, '¡ESCUDO ROTO!', '#73d2ff', 22);
+            this._spawnFloatingText(e.x, e.y - 116, '¡ESCUDO ROTO!', '#38d9ff', 22);
             this._addShake(0.18, 6);
           } else {
-            this._spawnFloatingText(e.x, e.y - 100, '¡CLANG!', '#a9e2ff', 18);
+            this._spawnFloatingText(e.x, e.y - 104, '¡CLANG!', '#a9e2ff', 18);
           }
           e.x += Math.sign(kbX) * 18;
           return;
         } else {
           audio.playShieldClang();
-          this._spawnFloatingText(e.x, e.y - 100, '¡BLOQUEADO! (USA S)', '#a9e2ff', 16);
+          this._spawnFloatingText(e.x, e.y - 104, `¡BLOQUEADO! (USA ${Settings.getLabel('kick')})`, '#a9e2ff', 15);
           return;
         }
       }
 
-      e.hp -= dmg;
+      // Anti-Spam Variety Check!
+      const styleRes = Style.registerHit(moveTag);
+      const dmg = Math.max(3, Math.round(baseDmg * styleRes.dmgMult));
+
+      if (p.hypeTimer <= 0) {
+        p.hype = Math.min(p.maxHype, p.hype + styleRes.hypeGain);
+      }
+      if (styleRes.rank === 'BIG DADDY!') {
+        Achievements.unlock('no_spam');
+      }
+
+      if (e.type !== 'dummy') {
+        e.hp -= dmg;
+      }
       e.hitFlash = 0.12;
       this.hitCounter++;
       this.hitCounterTimer = 2.4;
       if (this.hitCounter > this.maxComboHits) this.maxComboHits = this.hitCounter;
 
-      const words = heavy ? ['¡POW!', '¡CRACK!', '¡ZAS!', '¡BOOM!'] : ['¡SMACK!', '¡PAF!', '¡TOMA!'];
-      const word = words[Math.floor(Math.random() * words.length)];
-      this._spawnStarburst(e.x, e.y - e.z - 54, heavy ? '#ff9924' : '#ffe138');
-      this._spawnFloatingText(e.x, e.y - e.z - 92, word, heavy ? '#ffcf33' : '#fff5cf', heavy ? 22 : 17);
+      // Chance to stun regular enemies on kicks / heavy hits so Big Daddy can grab & throw!
+      if (!e.isBoss && e.hp > 0 && (moveTag === 'kick' || moveTag === 'combo_spit' || e.type === 'dummy')) {
+        e.stunTimer = 2.4;
+      }
+
+      if (styleRes.isStale) {
+        e.repeatHitCount++;
+        this._spawnFloatingText(e.x, e.y - 118, '¡VARÍA EL COMBO!', '#ff85a2', 14);
+      } else {
+        e.repeatHitCount = 0;
+        const words = heavy ? ['¡POW!', '¡CRACK!', '¡ZAS!', '¡BOOM!'] : ['¡SMACK!', '¡PAF!', '¡TOMA!'];
+        const word = words[Math.floor(Math.random() * words.length)];
+        this._spawnFloatingText(e.x, e.y - e.z - 96, word, heavy ? '#ffd23f' : '#fff5cf', heavy ? 22 : 17);
+      }
+
+      this._spawnStarburst(e.x, e.y - e.z - 58, heavy ? '#ff9924' : '#ffe138');
 
       if (heavy) {
         audio.playPunch(true);
-        this.hitstop = 0.048;
+        this.hitstop = 0.045;
         this._addShake(0.14, 5);
       } else {
         audio.playPunch(false);
-        this.hitstop = 0.025;
+        this.hitstop = 0.022;
       }
 
       if (e.hp <= 0) {
         e.hp = 0;
         e.state = 'knockback';
-        e.vx = kbX || (this.player.facing * 320);
+        e.vx = kbX || (p.facing * 320);
         e.vz = 380;
         e.z = Math.max(1, e.z);
-        e.deadTimer = 1.4;
+        e.deadTimer = e.isBoss ? 2.2 : 1.3;
+        e.telegraphTimer = 0;
         this.score += e.score;
         this.koCount++;
         audio.playKO();
-        this._spawnFloatingText(e.x, e.y - 115, '¡K.O.!', '#ff4c2e', 26);
+        this._spawnFloatingText(e.x, e.y - 122, '¡K.O.!', '#ff3b5c', 28);
+        if (moveTag === 'prop') Achievements.recordPropKO();
 
-        // Maybe drop healing food!
         if (Math.random() < e.dropChance) {
           const foods = ['burger', 'donut', 'pizza'];
           const kind = e.preferDrop || foods[Math.floor(Math.random() * foods.length)];
@@ -1083,8 +1481,18 @@
         return;
       }
 
-      // Boss & Brawlers resist light stagger slightly
-      const superArmor = (e.type === 'boss' || e.type === 'brawler') && e.state === 'attack' && !heavy;
+      // Anti-infinite breakaway if player spams same move 3x!
+      if (e.repeatHitCount >= 3 && !e.isBoss) {
+        e.repeatHitCount = 0;
+        e.state = 'knockback';
+        e.vx = Math.sign(kbX || p.facing) * 320;
+        e.vz = 220;
+        e.z = 2;
+        e.invulnTimer = 0.55;
+        return;
+      }
+
+      const superArmor = (e.isBoss || e.type === 'brawler') && (e.state === 'attack' || e.telegraphTimer > 0) && !heavy;
       if (!superArmor) {
         if (knockdown) {
           e.state = 'knockback';
@@ -1093,7 +1501,7 @@
           e.z = Math.max(1, e.z);
         } else {
           e.state = 'hurt';
-          e.stateTimer = 0.28;
+          e.stateTimer = 0.27;
           e.vx = kbX * 0.45;
         }
       }
@@ -1101,20 +1509,32 @@
 
     _damagePlayer(dmg, kbX, knockdown) {
       const p = this.player;
+      // Clean Dodge detection!
+      if (p.dashTimer > 0) {
+        Achievements.recordDodge();
+        this._spawnFloatingText(p.x, p.y - 122, '¡ESQUIVADO!', '#53fc18', 18);
+        return;
+      }
       if (p.invulnTimer > 0 || p.state === 'dead' || p.state === 'down') return;
 
-      if (!this.cheats.godMode) {
+      if (!this.cheats.godMode && this.mode !== 'tutorial') {
         p.hp = Math.max(0, p.hp - dmg);
       }
       p.hitFlash = 0.16;
       p.heldProp = null;
+      if (p.grabbedEnemy) {
+        p.grabbedEnemy.state = 'idle';
+        p.grabbedEnemy.z = 0;
+        p.grabbedEnemy = null;
+      }
       this.hitCounter = 0;
+      Style.reset();
       this.faceOverride = { key: 'face_hurt', timer: 0.85 };
       if (knockdown) {
         this.reactionCutIn = {
           faceKey: 'face_hurt',
           label: '¡AUCH!',
-          bg: '#cc2b2b',
+          bg: '#cc2b40',
           timer: 0.72,
           maxTimer: 0.72
         };
@@ -1149,7 +1569,6 @@
     }
 
     _updateEncounters() {
-      // Check if an active encounter's current wave is cleared
       if (this.activeEncounter) {
         const alive = this.enemies.some((e) => e.hp > 0);
         if (!alive) {
@@ -1157,51 +1576,88 @@
           if (this.activeWaveIdx < this.activeEncounter.waves.length) {
             this._spawnWave(this.activeEncounter, this.activeWaveIdx);
           } else {
-            // Encounter cleared!
             const cleared = this.activeEncounter;
             this.encountersDone.add(cleared.id);
             this.activeEncounter = null;
             this.camLockX = null;
 
             if (cleared.isBoss) {
-              this._endGame(true);
+              this._onBossDefeated();
               return;
             }
 
-            // Unlock new Hobo combo!
             if (cleared.unlockComboAfter && !this.unlockedCombos.has(cleared.unlockComboAfter)) {
               this.unlockedCombos.add(cleared.unlockComboAfter);
               const combo = getComboById(cleared.unlockComboAfter);
               if (combo) {
-                this.unlockBanner = { combo, timer: 4.8 };
+                this.unlockBanner = { combo, timer: 4.5 };
                 audio.playUnlock();
               }
             }
 
-            // Small heal between major encounters
-            this.player.hp = Math.min(this.player.maxHp, this.player.hp + 18);
-            this.goArrowTimer = 4.2;
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
+            this.goPendingX = this.player.x;
             audio.playGoBeep();
           }
         }
         return;
       }
 
-      // Check trigger for next encounter
-      for (const enc of CONST.ENCOUNTERS) {
+      for (const enc of this.currentLevel.encounters) {
         if (this.encountersDone.has(enc.id)) continue;
         if (this.player.x >= enc.triggerX) {
           this.activeEncounter = enc;
           this.activeWaveIdx = 0;
           this.camLockX = enc.lockX;
-          this._spawnWave(enc, 0);
+          this.goPendingX = null;
+
           if (enc.isBoss) {
+            // Trigger Anime Pre-Boss VS Cutscene first!
+            this.mode = 'boss_vs';
             audio.startMusic('boss');
             audio.playBossRoar();
-            this._addShake(0.4, 8);
+            BossCutscene.start(
+              this.currentLevel.bossType,
+              this.currentLevel.bossName,
+              this.currentLevel.bossDialogue,
+              () => {
+                this.mode = 'playing';
+                this._spawnWave(enc, 0);
+                this._addShake(0.35, 8);
+              }
+            );
+          } else {
+            this._spawnWave(enc, 0);
           }
           break;
         }
+      }
+    }
+
+    _onBossDefeated() {
+      this.player.state = 'victory';
+      if (this.currentLevelIdx === 0) Achievements.unlock('boss_palipa');
+      else if (this.currentLevelIdx === 1) Achievements.unlock('boss_felicia');
+      else if (this.currentLevelIdx === 2) Achievements.unlock('boss_ghibli');
+
+      if (this.currentLevelIdx < LEVELS.length - 1) {
+        Settings.unlockLevel(this.currentLevelIdx + 1);
+        this.mode = 'levelclear';
+        audio.stopMusic();
+        audio.playUnlock();
+        const nextLvl = LEVELS[this.currentLevelIdx + 1];
+        document.getElementById('lc-title').textContent = `¡${this.currentLevel.bossName} DERROTADO!`;
+        document.getElementById('lc-subtitle').textContent = `Siguiente parada: ${nextLvl.title} (${nextLvl.subtitle})`;
+        document.getElementById('lc-stats').innerHTML = `
+          <div class="stat-box"><div class="stat-val">${this.score}</div><div class="stat-lbl">Puntaje</div></div>
+          <div class="stat-box"><div class="stat-val">${this.koCount}</div><div class="stat-lbl">K.O.s</div></div>
+          <div class="stat-box"><div class="stat-val">${this.maxComboHits}</div><div class="stat-lbl">Mejor Racha</div></div>
+        `;
+        setTimeout(() => {
+          if (this.mode === 'levelclear') this._showOverlay('overlay-levelclear');
+        }, 1200);
+      } else {
+        setTimeout(() => this._endGame(true), 1400);
       }
     }
 
@@ -1215,13 +1671,6 @@
             : enc.lockX + CONST.WIDTH + 48 + idx * 42;
         const e = Entities.createEnemy(item.type, spawnX, item.y, diff);
         this.enemies.push(e);
-        if (item.type === 'boss') {
-          this.speech = {
-            target: e,
-            text: '¡SOY EL COMISARIO BIGOTES! ¡NUNCA LLEGARÁS A FELICIA SMOKE!',
-            timer: 3.2
-          };
-        }
       });
     }
 
@@ -1234,6 +1683,35 @@
         if (e.invulnTimer > 0) e.invulnTimer -= dt;
         if (e.hitFlash > 0) e.hitFlash -= dt;
         if (e.attackCooldown > 0) e.attackCooldown -= dt;
+        if (e.stunTimer > 0) e.stunTimer -= dt;
+
+        if (e.state === 'grabbed') continue;
+
+        // Thrown enemy bowling physics!
+        if (e.state === 'thrown') {
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+          e.vz -= CONST.GRAVITY * dt;
+          for (const other of this.enemies) {
+            if (other === e || other.state === 'dead' || e.thrownHitIds.has(other.id)) continue;
+            if (Math.abs(other.x - e.x) < 48 && Math.abs(other.y - e.y) < 42) {
+              e.thrownHitIds.add(other.id);
+              Achievements.unlock('human_bowling');
+              this._damageEnemy(other, 32, Math.sign(e.vx) * 420, true, true, true, 'throw_enemy');
+            }
+          }
+          if (e.z <= 0) {
+            e.z = 0;
+            e.vz = 0;
+            e.vx = 0;
+            this._damageEnemy(e, 24, 0, true, true, true, 'throw_enemy');
+            if (e.hp > 0) {
+              e.state = 'down';
+              e.stateTimer = 0.85;
+            }
+          }
+          continue;
+        }
 
         // Gravity
         if (e.z > 0 || e.vz !== 0) {
@@ -1242,13 +1720,13 @@
           if (e.z <= 0) {
             e.z = 0;
             e.vz = 0;
-            if (e.type === 'boss' && e.state === 'attack' && e.attackType === 'boss_slam') {
-              // Boss electric slam shockwave!
+            if (e.type === 'boss_felicia' && e.state === 'attack' && e.attackType === 'boss_jump') {
               audio.playBellySlam();
-              this._addShake(0.35, 10);
-              this._spawnStarburst(e.x, e.y - 8, '#47d4ff');
-              if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.6) < 150) {
-                this._damagePlayer(e.damage + 6, (p.x >= e.x ? 1 : -1) * 380, true);
+              this._addShake(0.32, 9);
+              this._spawnStarburst(e.x, e.y - 12, '#ff6eb4');
+              Lighting.addTransientLight(e.x, e.y - 30, 260, 255, 110, 170, 1.3, 0.35);
+              if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.5) < 145) {
+                this._damagePlayer(e.damage + 4, (p.x >= e.x ? 1 : -1) * 360, true);
               }
             }
             if (e.hp <= 0) {
@@ -1264,12 +1742,9 @@
 
         if (e.state === 'dead') {
           e.deadTimer -= dt;
-          if (e.deadTimer <= 0) {
-            this.enemies.splice(i, 1);
-          }
+          if (e.deadTimer <= 0) this.enemies.splice(i, 1);
           continue;
         }
-
         if (e.state === 'down') {
           e.stateTimer -= dt;
           if (e.stateTimer <= 0) {
@@ -1278,13 +1753,21 @@
           }
           continue;
         }
-
         if (e.state === 'hurt' || e.state === 'knockback') {
           e.x += e.vx * dt;
           e.vx *= Math.pow(0.08, dt);
           e.stateTimer -= dt;
-          if (e.state === 'hurt' && e.stateTimer <= 0) {
-            e.state = 'idle';
+          if (e.state === 'hurt' && e.stateTimer <= 0) e.state = 'idle';
+          continue;
+        }
+
+        // Boss Telegraphing -> Execute Special!
+        if (e.telegraphTimer > 0) {
+          e.telegraphTimer -= dt;
+          e.vx = 0;
+          e.vy = 0;
+          if (e.telegraphTimer <= 0) {
+            this._executeBossSpecial(e);
           }
           continue;
         }
@@ -1292,16 +1775,23 @@
         if (e.state === 'attack') {
           e.stateTimer -= dt;
           e.attackProgress = 1 - Math.max(0, e.stateTimer / e.attackDur);
-          if (e.attackType === 'dash_kick' || e.attackType === 'boss_slam') {
+          if (e.attackType === 'dash_kick' || e.attackType === 'boss_dash' || e.attackType === 'boss_jump') {
             e.x += e.vx * dt;
           }
-          if (!e.attackHitDone && e.attackProgress >= 0.48 && e.attackType !== 'boss_slam') {
-            e.attackHitDone = true;
-            const dx = (p.x - e.x) * e.facing;
-            const dy = Math.abs(p.y - e.y);
-            if (dx >= -10 && dx <= e.range + 12 && dy <= 38 && p.z < 46) {
-              const knock = e.type === 'brawler' || e.type === 'boss' || e.attackType === 'dash_kick';
-              this._damagePlayer(e.damage, e.facing * (knock ? 320 : 140), knock);
+          if (!e.attackHitDone && e.attackProgress >= 0.45) {
+            if (e.attackType === 'boss_dash') {
+              if (Math.abs(p.x - e.x) < 76 && Math.abs(p.y - e.y) < 42 && p.z < 46) {
+                e.attackHitDone = true;
+                this._damagePlayer(e.damage + 4, e.facing * 420, true);
+              }
+            } else if (e.attackType !== 'boss_shoot' && e.attackType !== 'boss_jump' && e.attackType !== 'boss_mic' && e.attackType !== 'boss_chair') {
+              e.attackHitDone = true;
+              const dx = (p.x - e.x) * e.facing;
+              const dy = Math.abs(p.y - e.y);
+              if (dx >= -10 && dx <= e.range + 12 && dy <= 38 && p.z < 46) {
+                const knock = e.type === 'brawler' || e.isBoss || e.attackType === 'dash_kick';
+                this._damagePlayer(e.damage, e.facing * (knock ? 320 : 140), knock);
+              }
             }
           }
           if (e.stateTimer <= 0) {
@@ -1312,52 +1802,65 @@
           continue;
         }
 
-        // Boss reinforcements at 65% and 30% HP!
-        if (e.type === 'boss') {
-          if (!e.bossSummon1 && e.hp < e.maxHp * 0.66) {
-            e.bossSummon1 = true;
-            this.speech = { target: e, text: '¡REFUERZOS! ¡ATRÁPENLO!', timer: 2.2 };
-            audio.playBossRoar();
-            this.enemies.push(Entities.createEnemy('cop', this.camX - 40, 365, diff));
-            this.enemies.push(Entities.createEnemy('cop', this.camX + CONST.WIDTH + 40, 465, diff));
-          } else if (!e.bossSummon2 && e.hp < e.maxHp * 0.32) {
-            e.bossSummon2 = true;
-            this.speech = { target: e, text: '¡ESCUADRÓN ANTIDISTURBIOS, AHORA!', timer: 2.2 };
-            audio.playBossRoar();
-            this.enemies.push(Entities.createEnemy('riot', this.camX + CONST.WIDTH + 40, 410, diff));
-            this.props.push(Entities.createFood('burger', this.camX + 180, 425));
-          }
-          e.bossSpecialCd -= dt;
-        }
-
-        // AI navigation toward a flanking slot left/right of player
-        const dx = p.x - e.x;
-        const dy = p.y - e.y;
-        e.facing = dx >= 0 ? 1 : -1;
-
-        const desiredX = p.x - e.facing * (e.range - 10);
-        const moveX = desiredX - e.x;
-        const moveY = dy;
-        const distToSlot = Math.hypot(moveX, moveY);
-
-        // Boss special jump slam!
-        if (e.type === 'boss' && e.bossSpecialCd <= 0 && Math.abs(dx) < 280) {
-          e.bossSpecialCd = 5.2;
-          e.state = 'attack';
-          e.attackType = 'boss_slam';
-          e.attackDur = 0.72;
-          e.stateTimer = 0.72;
-          e.attackHitDone = false;
-          e.vz = 560;
-          e.z = 2;
-          e.vx = e.facing * 230;
-          audio.playBossRoar();
-          this._spawnFloatingText(e.x, e.y - 135, '¡ELECTRO-GOLPE!', '#47d4ff', 22);
+        // Practice dummy stays calm in tutorial
+        if (e.type === 'dummy') {
+          e.facing = p.x >= e.x ? 1 : -1;
           continue;
         }
 
-        if (Math.abs(dx) <= e.range && Math.abs(dy) <= 30 && e.attackCooldown <= 0) {
-          // Attack!
+        // Boss AI special patterns & flying bills!
+        if (e.isBoss) {
+          e.bossSpecialCd -= dt;
+          if ((e.type === 'boss_palipa' || e.type === 'boss_felicia') && Math.random() < dt * 2.5) {
+            this.bills.push({
+              x: e.x + (Math.random() - 0.5) * 90,
+              y: e.y - 90 - Math.random() * 50,
+              vx: (Math.random() - 0.5) * 70,
+              vy: 28 + Math.random() * 25,
+              rot: Math.random() * 6,
+              life: 2.0
+            });
+          }
+
+          if (!e.bossSummon1 && e.hp < e.maxHp * 0.55) {
+            e.bossSummon1 = true;
+            audio.playBossRoar();
+            const helperType = e.type === 'boss_palipa' ? 'street_thug' : e.type === 'boss_felicia' ? 'bouncer' : 'gamer_troll';
+            this.enemies.push(Entities.createEnemy(helperType, this.camX - 40, 360, diff));
+            this.props.push(Entities.createFood('burger', this.camX + 200, 425));
+          }
+
+          if (e.bossSpecialCd <= 0) {
+            e.facing = p.x >= e.x ? 1 : -1;
+            if (e.type === 'boss_palipa') {
+              e.pendingBossMove = Math.random() < 0.55 ? 'palipa_shoot' : 'palipa_dash';
+              e.telegraphTimer = 0.65;
+              e.bossSpecialCd = 3.4;
+              continue;
+            } else if (e.type === 'boss_felicia') {
+              e.pendingBossMove = Math.random() < 0.55 ? 'felicia_shoot' : 'felicia_jump';
+              e.telegraphTimer = 0.6;
+              e.bossSpecialCd = 3.1;
+              continue;
+            } else if (e.type === 'boss_ghibli') {
+              const r = Math.random();
+              e.pendingBossMove = r < 0.4 ? 'ghibli_mic' : r < 0.78 ? 'ghibli_chair' : 'ghibli_orbs';
+              e.telegraphTimer = 0.58;
+              e.bossSpecialCd = 3.0;
+              continue;
+            }
+          }
+        }
+
+        // Standard melee movement toward flanking slot
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        e.facing = dx >= 0 ? 1 : -1;
+        const desiredX = p.x - e.facing * (e.range - 10);
+        const moveX = desiredX - e.x;
+        const dist = Math.hypot(moveX, dy);
+
+        if (Math.abs(dx) <= e.range && Math.abs(dy) <= 32 && e.attackCooldown <= 0) {
           e.state = 'attack';
           e.attackDur = e.type === 'brawler' ? 0.48 : 0.36;
           e.stateTimer = e.attackDur;
@@ -1366,28 +1869,135 @@
           e.attackCooldown = e.attackCd * (0.85 + Math.random() * 0.35);
           e.vx = 0;
           e.vy = 0;
-          if (e.type === 'punk' && Math.random() < 0.45) {
-            e.attackType = 'dash_kick';
-            e.vx = e.facing * 220;
-          } else if (e.type === 'cop' || e.type === 'boss') {
-            e.attackType = 'baton';
-          } else {
-            e.attackType = 'enemy_punch';
-          }
+          e.attackType = e.type === 'punk' && Math.random() < 0.45 ? 'dash_kick' : 'enemy_punch';
+          if (e.attackType === 'dash_kick') e.vx = e.facing * 220;
           audio.playWhoosh();
-        } else if (distToSlot > 8) {
-          const nx = moveX / distToSlot;
-          const ny = moveY / distToSlot;
-          e.vx = nx * e.speed;
-          e.vy = ny * (e.speed * 0.72);
+        } else if (dist > 8) {
+          e.vx = (moveX / dist) * e.speed;
+          e.vy = (dy / dist) * (e.speed * 0.72);
           e.x += e.vx * dt;
           e.y += e.vy * dt;
-          if (e.y < CONST.LANE_MIN_Y) e.y = CONST.LANE_MIN_Y;
-          if (e.y > CONST.LANE_MAX_Y) e.y = CONST.LANE_MAX_Y;
+          const minY = this.currentLevel.laneMinY || 288;
+          const maxY = this.currentLevel.laneMaxY || 512;
+          if (e.y < minY) e.y = minY;
+          if (e.y > maxY) e.y = maxY;
         } else {
           e.vx = 0;
           e.vy = 0;
         }
+      }
+    }
+
+    _executeBossSpecial(e) {
+      const m = e.pendingBossMove;
+      e.pendingBossMove = null;
+      e.state = 'attack';
+      e.attackProgress = 0;
+      e.attackHitDone = false;
+
+      if (m === 'palipa_shoot' || m === 'felicia_shoot') {
+        e.attackType = 'boss_shoot';
+        e.attackDur = 0.55;
+        e.stateTimer = 0.55;
+        for (let b = 0; b < 3; b++) {
+          setTimeout(() => {
+            if (e.hp <= 0 || this.mode !== 'playing') return;
+            audio.playGunshot();
+            Lighting.addTransientLight(e.x + e.facing * 48, e.y - 72, 180, 255, 165, 48, 1.2, 0.14);
+            this.projectiles.push({
+              kind: 'bullet',
+              fromPlayer: false,
+              x: e.x + e.facing * 46,
+              y: e.y + (b - 1) * 14,
+              z: 70,
+              vx: e.facing * 590,
+              vy: 0,
+              dmg: 16,
+              knockback: 220,
+              life: 1.5,
+              maxLife: 1.5,
+              hitIds: new Set()
+            });
+          }, b * 140);
+        }
+      } else if (m === 'palipa_dash') {
+        e.attackType = 'boss_dash';
+        e.attackDur = 0.58;
+        e.stateTimer = 0.58;
+        e.vx = e.facing * 520;
+        audio.playBossRoar();
+        Lighting.addTransientLight(e.x, e.y - 50, 220, 255, 110, 32, 1.2, 0.45);
+        this._spawnFloatingText(e.x, e.y - 140, '🔥 ¡EMBESTIDA PICANTE!', '#ff6a24', 20);
+      } else if (m === 'felicia_jump') {
+        e.attackType = 'boss_jump';
+        e.attackDur = 0.72;
+        e.stateTimer = 0.72;
+        e.vz = 560;
+        e.z = 2;
+        e.vx = e.facing * 280;
+        audio.playJump();
+        this._spawnFloatingText(e.x, e.y - 140, '🍑 ¡SALTO EXPLOSIVO!', '#ff6eb4', 20);
+      } else if (m === 'ghibli_mic') {
+        e.attackType = 'boss_mic';
+        e.attackDur = 0.5;
+        e.stateTimer = 0.5;
+        audio.playMicBlast();
+        Lighting.addTransientLight(e.x + e.facing * 40, e.y - 80, 200, 56, 217, 255, 1.1, 0.25);
+        this.projectiles.push({
+          kind: 'mic_wave',
+          fromPlayer: false,
+          x: e.x + e.facing * 36,
+          y: e.y,
+          z: 74,
+          vx: e.facing * 490,
+          vy: 0,
+          dmg: 18,
+          knockback: 310,
+          life: 1.6,
+          maxLife: 1.6,
+          hitIds: new Set()
+        });
+      } else if (m === 'ghibli_chair') {
+        e.attackType = 'boss_chair';
+        e.attackDur = 0.55;
+        e.stateTimer = 0.55;
+        audio.playWhoosh();
+        this._spawnFloatingText(e.x, e.y - 145, '🪑 ¡SILLA GAMER!', '#38d9ff', 22);
+        this.projectiles.push({
+          kind: 'thrown_chair',
+          fromPlayer: false,
+          x: e.x + e.facing * 32,
+          y: e.y,
+          z: 72,
+          vx: e.facing * 430,
+          vy: 0,
+          dmg: 22,
+          knockback: 380,
+          life: 1.8,
+          maxLife: 1.8,
+          hitIds: new Set()
+        });
+      } else if (m === 'ghibli_orbs') {
+        e.attackType = 'boss_mic';
+        e.attackDur = 0.6;
+        e.stateTimer = 0.6;
+        audio.playMicBlast();
+        [-75, 0, 75].forEach((vy) => {
+          this.projectiles.push({
+            kind: 'ghibli_orb',
+            fromPlayer: false,
+            x: e.x + e.facing * 34,
+            y: e.y,
+            z: 68,
+            vx: e.facing * 360,
+            vy,
+            dmg: 15,
+            knockback: 220,
+            life: 2.0,
+            maxLife: 2.0,
+            hitIds: new Set()
+          });
+        });
       }
     }
 
@@ -1401,24 +2011,15 @@
           prop.vz -= CONST.GRAVITY * dt;
           if (prop.thrown) prop.rot += Math.sign(prop.vx || 1) * 11 * dt;
 
-          // Check hit against enemies if thrown!
           if (prop.thrown && prop.thrownBy === 'player') {
             for (const e of this.enemies) {
               if (e.state === 'dead' || prop.hitIds.has(e.id)) continue;
-              if (Math.abs(e.x - prop.x) < 42 && Math.abs(e.y - prop.y) < 38) {
+              if (Math.abs(e.x - prop.x) < 44 && Math.abs(e.y - prop.y) < 38) {
                 prop.hitIds.add(e.id);
                 if (prop.sound === 'trash') audio.playTrashClang();
                 else if (prop.sound === 'glass') audio.playGlassBreak();
                 else audio.playWoodBreak();
-
-                this._damageEnemy(
-                  e,
-                  prop.dmg,
-                  Math.sign(prop.vx || 1) * prop.knockback,
-                  true,
-                  true,
-                  true
-                );
+                this._damageEnemy(e, prop.dmg, Math.sign(prop.vx || 1) * prop.knockback, true, true, true, 'prop');
                 prop.durable--;
                 if (prop.durable <= 0) {
                   if (prop.mayDropFood && Math.random() < 0.7) {
@@ -1427,7 +2028,6 @@
                   this.props.splice(i, 1);
                   break;
                 } else {
-                  // Bounce off!
                   prop.vx = -prop.vx * 0.35;
                   prop.vz = 260;
                 }
@@ -1446,14 +2046,12 @@
               if (prop.sound === 'glass') {
                 audio.playGlassBreak();
                 this.props.splice(i, 1);
-                continue;
               } else if (prop.sound === 'wood') {
                 audio.playWoodBreak();
                 if (prop.mayDropFood && Math.random() < 0.65) {
                   this.props.push(Entities.createFood('pizza', prop.x, prop.y));
                 }
                 this.props.splice(i, 1);
-                continue;
               } else {
                 audio.playTrashClang();
               }
@@ -1464,6 +2062,7 @@
     }
 
     _updateProjectiles(dt) {
+      const p = this.player;
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const pr = this.projectiles[i];
         pr.life -= dt;
@@ -1473,14 +2072,13 @@
         }
 
         if (pr.kind === 'puke' && pr.owner) {
-          pr.x = pr.owner.x + pr.facing * 22;
+          pr.x = pr.owner.x + pr.facing * 24;
           pr.y = pr.owner.y;
         } else {
           pr.x += pr.vx * dt;
           pr.y += pr.vy * dt;
         }
 
-        // Periodic tick reset for lingering fart cloud
         if (pr.kind === 'fart') {
           pr.tickTimer += dt;
           if (pr.tickTimer >= pr.tickRate) {
@@ -1489,7 +2087,16 @@
           }
         }
 
-        // Hit checks
+        // Boss projectiles hitting player
+        if (!pr.fromPlayer) {
+          if (Math.abs(p.x - pr.x) < 34 && Math.abs(p.y - pr.y) < 32 && p.z < 52) {
+            this._damagePlayer(pr.dmg, Math.sign(pr.vx || -1) * pr.knockback, pr.kind === 'thrown_chair');
+            this.projectiles.splice(i, 1);
+          }
+          continue;
+        }
+
+        // Player combo projectiles hitting enemies
         for (const e of this.enemies) {
           if (e.state === 'dead' || pr.hitIds.has(e.id)) continue;
           let hit = false;
@@ -1502,14 +2109,14 @@
           } else if (pr.kind === 'fart') {
             hit = Math.hypot(e.x - pr.x, (e.y - pr.y) * 1.4) <= 68;
           } else {
-            hit = Math.abs(e.x - pr.x) < 34 && Math.abs(e.y - pr.y) < 36;
+            hit = Math.abs(e.x - pr.x) < 36 && Math.abs(e.y - pr.y) < 36;
           }
 
           if (hit) {
             pr.hitIds.add(e.id);
             const kbDir = pr.kind === 'fart' ? (e.x >= pr.x ? 1 : -1) : pr.facing;
             const knock = pr.kind !== 'spit' && pr.kind !== 'fart';
-            this._damageEnemy(e, pr.dmg, kbDir * pr.knockback, knock, true, !!pr.breaksShield);
+            this._damageEnemy(e, pr.dmg, kbDir * pr.knockback, knock, true, !!pr.breaksShield, pr.moveTag || 'combo');
             if (!pr.pierce) {
               this.projectiles.splice(i, 1);
               break;
@@ -1530,15 +2137,31 @@
         t.y -= 42 * dt;
         if (t.life <= 0) this.texts.splice(i, 1);
       }
+      for (let i = this.bills.length - 1; i >= 0; i--) {
+        const b = this.bills[i];
+        b.life -= dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot += 3.5 * dt;
+        if (b.life <= 0) this.bills.splice(i, 1);
+      }
     }
 
+    // Improved Smooth Look-Ahead Camera with Dead-Zone!
     _updateCamera(dt) {
-      let target = this.player.x - CONST.WIDTH * 0.36;
+      const targetLook = this.player.facing * 85;
+      this.camLookAhead += (targetLook - this.camLookAhead) * Math.min(1, dt * 3.8);
+
+      let target = this.player.x - CONST.WIDTH * 0.44 + this.camLookAhead;
       if (this.camLockX !== null) {
         target = this.camLockX;
+      } else {
+        // Gentle dead-zone so tiny back-and-forth steps don't jitter camera
+        if (Math.abs(target - this.camX) < 18) target = this.camX;
       }
-      target = Math.max(0, Math.min(CONST.WORLD_LENGTH - CONST.WIDTH, target));
-      this.camX += (target - this.camX) * Math.min(1, dt * 6.5);
+      target = Math.max(0, Math.min(this.currentLevel.length - CONST.WIDTH, target));
+      const smooth = 1 - Math.exp(-5.4 * dt);
+      this.camX += (target - this.camX) * smooth;
     }
 
     _addShake(dur, mag) {
@@ -1560,11 +2183,11 @@
       if (victory) audio.playUnlock();
 
       document.getElementById('end-title').textContent = victory
-        ? '¡FELICIA SMOKE ES TUYA!'
+        ? '¡FELICIA SMOKE Y LA NOCHE VICE SON TUYAS!'
         : '¡NOQUEADO!';
       document.getElementById('end-subtitle').textContent = victory
-        ? '¡Derrotaste al Comisario Bigotes! Ahora Big Daddy puede volver a soñar con Felicia Smoke en paz.'
-        : 'La policía te despertó del sueño de Felicia Smoke... ¡inténtalo de nuevo!';
+        ? '¡Venciste a PALIPA, FELICIA SMOKE y al PROFESOR GHIBLI! Big Daddy es la leyenda absoluta.'
+        : 'La noche Vice te tumbó... ¡levántate y sigue peleando!';
 
       document.getElementById('end-stats').innerHTML = `
         <div class="stat-box"><div class="stat-val">${this.score}</div><div class="stat-lbl">Puntaje</div></div>
@@ -1575,208 +2198,244 @@
     }
 
     _getCurrentZoneName() {
+      if (this.mode === 'tutorial') return 'ZONA DE ENTRENAMIENTO';
       const x = this.player ? this.player.x : 0;
-      for (const z of CONST.ZONES) {
+      for (const z of this.currentLevel.zones) {
         if (x >= z.startX && x <= z.endX) return z.name;
       }
-      return CONST.ZONES[0].name;
+      return this.currentLevel.zones[0].name;
+    }
+
+    // Redesigned sleek neon-LED vibrating GO! arrow (vibrates continuously until player advances!)
+    _drawVibratingGoArrow(ctx) {
+      if (this.goPendingX === null) return;
+      const vibX = Math.sin(this.time * 38) * 3.5 + Math.sin(this.time * 6) * 6;
+      const vibY = Math.cos(this.time * 44) * 1.8;
+      const pulse = 0.85 + Math.sin(this.time * 10) * 0.15;
+
+      ctx.save();
+      ctx.translate(CONST.WIDTH - 96 + vibX, 165 + vibY);
+      ctx.scale(pulse, pulse);
+
+      ctx.shadowColor = '#ffd23f';
+      ctx.shadowBlur = 18;
+      const g = ctx.createLinearGradient(-56, -24, 58, 24);
+      g.addColorStop(0, '#ff5ca8');
+      g.addColorStop(0.5, '#ffd23f');
+      g.addColorStop(1, '#53fc18');
+
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#0c0816';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-54, -18);
+      ctx.lineTo(12, -18);
+      ctx.lineTo(12, -34);
+      ctx.lineTo(58, 0);
+      ctx.lineTo(12, 34);
+      ctx.lineTo(12, 18);
+      ctx.lineTo(-54, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0d0917';
+      ctx.font = '900 22px Impact, "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GO!', -10, 8);
+
+      ctx.font = '900 10px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#fff3cf';
+      ctx.fillText('AVANZA ▸', -4, 46);
+      ctx.restore();
     }
 
     _drawHUD(ctx) {
       const p = this.player;
-      if (!p || this.mode === 'title') return;
+      if (!p || this.mode === 'title' || this.mode === 'boss_vs') return;
 
-      // Top-left Player HUD panel
       ctx.save();
       let hudFace = 'face_normal';
-      if (this.faceOverride) {
-        hudFace = this.faceOverride.key;
-      } else if (p.state === 'hurt' || p.state === 'knockback' || p.state === 'down' || p.state === 'dead' || p.hp / p.maxHp < 0.34) {
-        hudFace = 'face_hurt';
-      } else if (p.state === 'attack' || this.hitCounter >= 3) {
-        hudFace = 'face_angry';
-      }
+      if (this.faceOverride) hudFace = this.faceOverride.key;
+      else if (p.state === 'hurt' || p.state === 'knockback' || p.state === 'down' || p.state === 'dead' || p.hp / p.maxHp < 0.34) hudFace = 'face_hurt';
+      else if (p.state === 'attack' || this.hitCounter >= 3 || p.hypeTimer > 0) hudFace = 'face_angry';
+
       Sprites.drawHoboPortrait(ctx, 44, 44, p.hp / p.maxHp, p.hitFlash > 0, hudFace);
 
       // Name & Health Bar
-      ctx.font = '900 18px Impact, "Arial Black", sans-serif';
-      ctx.strokeStyle = '#120e0c';
+      ctx.font = '900 17px Impact, "Arial Black", sans-serif';
+      ctx.strokeStyle = '#0c0816';
       ctx.lineWidth = 4;
       ctx.textAlign = 'left';
       const label = this.cheats.godMode ? 'BIG DADDY (INMORTAL)' : 'BIG DADDY';
-      ctx.strokeText(label, 82, 27);
-      ctx.fillStyle = '#ffcc33';
-      ctx.fillText(label, 82, 27);
+      ctx.strokeText(label, 84, 24);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText(label, 84, 24);
 
-      const bx = 82;
-      const by = 34;
-      const bw = 228;
-      const bh = 22;
-      ctx.fillStyle = '#1a1512';
+      const bx = 84;
+      const by = 29;
+      const bw = 224;
+      const bh = 18;
+      ctx.fillStyle = '#0f0a1c';
       ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
-      ctx.fillStyle = '#4f1e19';
+      ctx.fillStyle = '#3d1522';
       ctx.fillRect(bx, by, bw, bh);
 
       const hpRatio = Math.max(0, p.hp / p.maxHp);
       const hpGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
       if (hpRatio > 0.35) {
-        hpGrad.addColorStop(0, '#9be838');
-        hpGrad.addColorStop(1, '#4c9c1a');
+        hpGrad.addColorStop(0, '#53fc18');
+        hpGrad.addColorStop(1, '#229c14');
       } else {
-        hpGrad.addColorStop(0, '#ff683b');
-        hpGrad.addColorStop(1, '#bd1d12');
+        hpGrad.addColorStop(0, '#ff5c5c');
+        hpGrad.addColorStop(1, '#bd152c');
       }
       ctx.fillStyle = hpGrad;
       ctx.fillRect(bx, by, bw * hpRatio, bh);
-      // Glossy Flash bar highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.fillRect(bx, by + 2, bw * hpRatio, 6);
-
       ctx.fillStyle = '#fff';
-      ctx.font = '900 13px Arial Black, sans-serif';
+      ctx.font = '900 11.5px Arial Black, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${Math.ceil(p.hp)} / ${p.maxHp}`, bx + bw / 2, by + 16);
+      ctx.fillText(`${Math.ceil(p.hp)} / ${p.maxHp}`, bx + bw / 2, by + 13);
 
-      // Score & Zone pill
+      // HYPE Bar right underneath HP!
+      const hy = by + 23;
+      const hh = 11;
+      ctx.fillStyle = '#0f0a1c';
+      ctx.fillRect(bx - 2, hy - 2, bw + 4, hh + 4);
+      ctx.fillStyle = '#231838';
+      ctx.fillRect(bx, hy, bw, hh);
+      const hypeRatio = p.hypeTimer > 0 ? p.hypeTimer / 8.0 : p.hype / p.maxHype;
+      const hGrad = ctx.createLinearGradient(bx, hy, bx + bw, hy);
+      hGrad.addColorStop(0, '#ff4fa3');
+      hGrad.addColorStop(1, '#ffd23f');
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(bx, hy, bw * Math.max(0, Math.min(1, hypeRatio)), hh);
+
       ctx.textAlign = 'left';
-      ctx.font = '900 14px Impact, sans-serif';
-      ctx.strokeText(`PUNTOS: ${this.score}`, 82, 79);
+      ctx.font = '900 9.5px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = p.hype >= p.maxHype || p.hypeTimer > 0 ? '#ffd23f' : '#d5c7eb';
+      const hypeTxt =
+        p.hypeTimer > 0
+          ? '⚡ MODO BIG DADDY ACTIVO!'
+          : p.hype >= p.maxHype
+            ? `⚡ HYPE LISTO! Pulsa [${Settings.getLabel('hype')}]`
+            : `HYPE ${Math.floor(p.hype)}%`;
+      ctx.fillText(hypeTxt, bx + 6, hy + 9);
+
+      // Score & Zone
+      ctx.font = '900 13px Impact, sans-serif';
+      ctx.strokeText(`PUNTOS: ${this.score}`, 84, 80);
       ctx.fillStyle = '#fff5dc';
-      ctx.fillText(`PUNTOS: ${this.score}`, 82, 79);
+      ctx.fillText(`PUNTOS: ${this.score}`, 84, 80);
 
-      ctx.font = '800 12px "Trebuchet MS", sans-serif';
-      ctx.fillStyle = '#ffd670';
-      ctx.strokeText(`📍 ${this._getCurrentZoneName()}`, 192, 79);
-      ctx.fillText(`📍 ${this._getCurrentZoneName()}`, 192, 79);
+      ctx.font = '800 11.5px "Trebuchet MS", sans-serif';
+      ctx.strokeText(`📍 ${this._getCurrentZoneName()}`, 192, 80);
+      ctx.fillStyle = '#ff94c8';
+      ctx.fillText(`📍 ${this._getCurrentZoneName()}`, 192, 80);
 
-      // Live Combo Input Chain Pills
+      // Live Combo Input Buffer Pills
       if (this.inputBuffer.length > 0) {
-        let px = 82;
+        let px = 84;
         const py = 90;
         this.inputBuffer.forEach((k) => {
-          const disp = this.controlScheme === 'classic' ? k : (k === 'A' ? 'J' : 'K');
-          ctx.fillStyle = k === 'A' ? '#ffcf33' : '#ff5b36';
-          ctx.strokeStyle = '#120e0c';
+          const disp = k === 'A' ? Settings.getLabel('punch') : Settings.getLabel('kick');
+          ctx.fillStyle = k === 'A' ? '#ffd23f' : '#ff4fa3';
+          ctx.strokeStyle = '#0c0816';
           ctx.lineWidth = 2.5;
           ctx.fillRect(px, py, 24, 24);
           ctx.strokeRect(px, py, 24, 24);
-          ctx.fillStyle = k === 'A' ? '#16110d' : '#fff';
-          ctx.font = '900 14px Arial Black, sans-serif';
+          ctx.fillStyle = k === 'A' ? '#140c21' : '#fff';
+          ctx.font = '900 13px Arial Black, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(disp, px + 12, py + 17);
-          px += 30;
+          px += 29;
         });
       }
 
-      // Top-right: Combos unlocked & Hit streak
+      // Top-right: Combos + Style Rank & Hit Streak
       ctx.textAlign = 'right';
-      ctx.font = '900 15px Impact, sans-serif';
-      ctx.strokeStyle = '#120e0c';
+      ctx.font = '900 14px Impact, sans-serif';
+      ctx.strokeStyle = '#0c0816';
       ctx.lineWidth = 4;
-      const cText = `COMBOS: ${this.unlockedCombos.size}/${COMBOS.length} (P: VER)`;
-      ctx.strokeText(cText, CONST.WIDTH - 18, 30);
-      ctx.fillStyle = '#a4eb49';
-      ctx.fillText(cText, CONST.WIDTH - 18, 30);
+      const cText = `COMBOS: ${this.unlockedCombos.size}/${COMBOS.length} (${Settings.getLabel('pause')}: VER)`;
+      ctx.strokeText(cText, CONST.WIDTH - 16, 26);
+      ctx.fillStyle = '#53fc18';
+      ctx.fillText(cText, CONST.WIDTH - 16, 26);
 
       if (this.hitCounter >= 2) {
-        const pulse = 1 + Math.sin(this.time * 18) * 0.06;
+        const pulse = 1 + Math.sin(this.time * 18) * 0.05;
         ctx.save();
-        ctx.translate(CONST.WIDTH - 24, 66);
+        ctx.translate(CONST.WIDTH - 20, 62);
         ctx.scale(pulse, pulse);
-        ctx.font = '900 30px Impact, "Arial Black", sans-serif';
-        ctx.strokeStyle = '#120e0c';
+        ctx.font = '900 28px Impact, "Arial Black", sans-serif';
+        ctx.strokeStyle = '#0c0816';
         ctx.lineWidth = 6;
-        const hStr = `${this.hitCounter} HITS!`;
+        const hStr = `${this.hitCounter} HITS · ${Style.rank}`;
         ctx.strokeText(hStr, 0, 0);
-        ctx.fillStyle = this.hitCounter >= 6 ? '#ff5930' : '#ffd138';
+        ctx.fillStyle = Style.lastWasStale ? '#ff85a2' : Style.rank === 'BIG DADDY!' ? '#53fc18' : '#ffd23f';
         ctx.fillText(hStr, 0, 0);
         ctx.restore();
       }
 
       // Boss Health Bar at bottom center
-      const boss = this.enemies.find((e) => e.type === 'boss' && e.hp > 0);
+      const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
       if (boss) {
         const bw2 = 460;
-        const bh2 = 24;
+        const bh2 = 22;
         const bx2 = (CONST.WIDTH - bw2) / 2;
-        const by2 = CONST.HEIGHT - 44;
-        ctx.fillStyle = '#14100d';
+        const by2 = CONST.HEIGHT - 40;
+        ctx.fillStyle = '#0d0917';
         ctx.fillRect(bx2 - 4, by2 - 4, bw2 + 8, bh2 + 8);
-        ctx.fillStyle = '#471512';
+        ctx.fillStyle = '#3b1120';
         ctx.fillRect(bx2, by2, bw2, bh2);
-        ctx.fillStyle = '#ff3624';
+        const bg = ctx.createLinearGradient(bx2, by2, bx2 + bw2, by2);
+        bg.addColorStop(0, '#ff385c');
+        bg.addColorStop(1, '#ff9824');
+        ctx.fillStyle = bg;
         ctx.fillRect(bx2, by2, bw2 * (boss.hp / boss.maxHp), bh2);
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
-        ctx.fillRect(bx2, by2 + 2, bw2 * (boss.hp / boss.maxHp), 6);
 
         ctx.textAlign = 'center';
         ctx.font = '900 18px Impact, sans-serif';
-        ctx.strokeStyle = '#120e0c';
+        ctx.strokeStyle = '#0c0816';
         ctx.lineWidth = 5;
-        ctx.strokeText('★ COMISARIO BIGOTES ★', CONST.WIDTH / 2, by2 - 9);
-        ctx.fillStyle = '#ffd54a';
-        ctx.fillText('★ COMISARIO BIGOTES ★', CONST.WIDTH / 2, by2 - 9);
+        ctx.strokeText(`★ ${boss.name} ★`, CONST.WIDTH / 2, by2 - 8);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText(`★ ${boss.name} ★`, CONST.WIDTH / 2, by2 - 8);
       }
 
-      // Flashing arcade "GO ->" arrow!
-      if (this.goArrowTimer > 0 && Math.floor(this.time * 5.5) % 2 === 0) {
-        ctx.save();
-        ctx.translate(CONST.WIDTH - 92, 160);
-        ctx.fillStyle = '#ffcc29';
-        ctx.strokeStyle = '#14100d';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.moveTo(-45, -20);
-        ctx.lineTo(10, -20);
-        ctx.lineTo(10, -38);
-        ctx.lineTo(54, 0);
-        ctx.lineTo(10, 38);
-        ctx.lineTo(10, 20);
-        ctx.lineTo(-45, 20);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      this._drawVibratingGoArrow(ctx);
 
-        ctx.fillStyle = '#14100d';
-        ctx.font = '900 22px Impact, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('¡GO!', -8, 8);
-        ctx.restore();
-      }
-
-      // Combo Unlocked Flash Popup Banner!
+      // Unlock Banner
       if (this.unlockBanner) {
         const c = this.unlockBanner.combo;
         const bw3 = 440;
-        const bh3 = 96;
+        const bh3 = 92;
         const bx3 = (CONST.WIDTH - bw3) / 2;
         const by3 = 98;
-        ctx.fillStyle = 'rgba(24, 20, 17, 0.94)';
-        ctx.strokeStyle = '#0c0a08';
-        ctx.lineWidth = 4;
+        ctx.fillStyle = 'rgba(16, 11, 28, 0.94)';
+        ctx.strokeStyle = '#ffd23f';
+        ctx.lineWidth = 3.5;
         ctx.fillRect(bx3, by3, bw3, bh3);
         ctx.strokeRect(bx3, by3, bw3, bh3);
-
-        ctx.fillStyle = '#9be043';
-        ctx.fillRect(bx3 + 4, by3 + 4, bw3 - 8, 26);
-        ctx.fillStyle = '#14100d';
-        ctx.font = '900 16px Impact, sans-serif';
+        ctx.fillStyle = '#53fc18';
+        ctx.fillRect(bx3 + 4, by3 + 4, bw3 - 8, 24);
+        ctx.fillStyle = '#0d0917';
+        ctx.font = '900 15px Impact, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('★ ¡NUEVO COMBO DESBLOQUEADO! ★', CONST.WIDTH / 2, by3 + 23);
+        ctx.fillText('★ ¡NUEVO COMBO DESBLOQUEADO! ★', CONST.WIDTH / 2, by3 + 21);
 
         const seqStr = c.seq
-          .map((k) => (this.controlScheme === 'classic' ? k : (k === 'A' ? 'J' : 'K')))
+          .map((k) => (k === 'A' ? Settings.getLabel('punch') : Settings.getLabel('kick')))
           .join(' + ');
-        ctx.fillStyle = '#ffd147';
-        ctx.font = '900 23px Impact, sans-serif';
-        ctx.fillText(`${c.name}  [ ${seqStr} ]`, CONST.WIDTH / 2, by3 + 58);
-
-        ctx.fillStyle = '#f2e8d5';
-        ctx.font = '700 12.5px "Trebuchet MS", sans-serif';
-        ctx.fillText(c.desc, CONST.WIDTH / 2, by3 + 81);
+        ctx.fillStyle = '#ffd23f';
+        ctx.font = '900 22px Impact, sans-serif';
+        ctx.fillText(`${c.name}  [ ${seqStr} ]`, CONST.WIDTH / 2, by3 + 55);
+        ctx.fillStyle = '#eee3ff';
+        ctx.font = '700 12px "Trebuchet MS", sans-serif';
+        ctx.fillText(c.desc, CONST.WIDTH / 2, by3 + 78);
       }
 
-      // Intro skip prompt
       if (this.mode === 'intro') {
         ctx.textAlign = 'center';
         ctx.font = '900 14px "Trebuchet MS", sans-serif';
@@ -1787,6 +2446,8 @@
         ctx.fillText('Pulsa ENTER o ESPACIO para saltar la intro', CONST.WIDTH / 2, CONST.HEIGHT - 16);
       }
 
+      Tutorial.draw(ctx, Settings);
+      Achievements.draw(ctx, CONST.WIDTH);
       ctx.restore();
     }
 
@@ -1794,28 +2455,24 @@
       if (!this.speech || !this.speech.target) return;
       const t = this.speech.target;
       const sx = t.x - this.camX;
-      const sy = t.y - t.z - 128;
+      const sy = t.y - t.z - 134;
 
       ctx.save();
       ctx.font = '900 14px "Trebuchet MS", sans-serif';
-      const w = Math.max(140, ctx.measureText(this.speech.text).width + 28);
+      const w = Math.max(150, ctx.measureText(this.speech.text).width + 28);
       const h = 38;
       const bx = Math.max(16, Math.min(CONST.WIDTH - w - 16, sx - w / 2));
       const by = Math.max(16, sy - h);
 
       ctx.fillStyle = '#fffdf5';
-      ctx.strokeStyle = '#14100d';
+      ctx.strokeStyle = '#120d1c';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(bx, by, w, h, 10);
-      } else {
-        ctx.rect(bx, by, w, h);
-      }
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, w, h, 10);
+      else ctx.rect(bx, by, w, h);
       ctx.fill();
       ctx.stroke();
 
-      // Tail
       ctx.beginPath();
       ctx.moveTo(sx - 8, by + h);
       ctx.lineTo(sx, by + h + 12);
@@ -1824,7 +2481,7 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#14100d';
+      ctx.fillStyle = '#120d1c';
       ctx.textAlign = 'center';
       ctx.fillText(this.speech.text, bx + w / 2, by + 24);
       ctx.restore();
@@ -1832,76 +2489,88 @@
 
     _render() {
       const ctx = this.ctx;
+      const quality = Settings.data.graphics;
+      const levelLights = this.currentLevel.lights;
       ctx.clearRect(0, 0, CONST.WIDTH, CONST.HEIGHT);
 
       ctx.save();
       if (this.shakeTime > 0) {
-        const sx = (Math.random() - 0.5) * this.shakeMag * 2;
-        const sy = (Math.random() - 0.5) * this.shakeMag * 2;
-        ctx.translate(sx, sy);
+        ctx.translate((Math.random() - 0.5) * this.shakeMag * 2, (Math.random() - 0.5) * this.shakeMag * 2);
       }
 
-      // World backdrop
-      World.draw(ctx, this.camX, this.time);
+      // 1. Night Vice Backdrop & Walkable Floor
+      World.draw(ctx, this.camX, this.time, this.currentLevel.key);
 
-      // Depth-sorted entities (2.5D belt-scroller sorting by Y!)
+      // 2. Depth-Sorted Entities (2.5D) with Safe Vice Lighting!
       ctx.save();
       ctx.translate(-this.camX, 0);
 
       const renderList = [];
       if (this.player) renderList.push({ y: this.player.y, kind: 'char', ref: this.player });
-      for (const e of this.enemies) renderList.push({ y: e.y, kind: 'char', ref: e });
+      for (const e of this.enemies) renderList.push({ y: e.y + (e.state === 'grabbed' ? 2 : 0), kind: 'char', ref: e });
       for (const pr of this.props) renderList.push({ y: pr.y, kind: 'prop', ref: pr });
       for (const pj of this.projectiles) renderList.push({ y: pj.y + 4, kind: 'proj', ref: pj });
-
       renderList.sort((a, b) => a.y - b.y);
 
       for (const item of renderList) {
-        if (item.kind === 'char') Sprites.drawCharacter(ctx, item.ref, this.time);
+        if (item.kind === 'char') Sprites.drawCharacter(ctx, item.ref, this.time, levelLights, quality);
         else if (item.kind === 'prop') Sprites.drawProp(ctx, item.ref, this.time);
         else if (item.kind === 'proj') Sprites.drawProjectile(ctx, item.ref, this.time);
       }
 
-      // Nearby grab prompt above props
-      if (this.mode === 'playing' && this.player && !this.player.heldProp && this.player.z === 0) {
+      // Floating cash bills (Palipa / Felicia)
+      for (const b of this.bills) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot);
+        ctx.fillStyle = '#4ad958';
+        ctx.strokeStyle = '#0e1f11';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-9, -5, 18, 10);
+        ctx.strokeRect(-9, -5, 18, 10);
+        ctx.restore();
+      }
+
+      // Grab prompt above nearby props
+      if ((this.mode === 'playing' || this.mode === 'tutorial') && this.player && !this.player.heldProp && !this.player.grabbedEnemy && this.player.z === 0) {
         const near = this._findNearbyProp(this.player);
         if (near && !near.isFood) {
-          const kLabel = this.controlScheme === 'classic' ? 'A' : 'J';
           ctx.font = '900 12px Arial Black, sans-serif';
           ctx.textAlign = 'center';
-          ctx.strokeStyle = '#120e0c';
+          ctx.strokeStyle = '#0c0816';
           ctx.lineWidth = 3.5;
-          ctx.strokeText(`[${kLabel}] AGARRAR`, near.x, near.y - 48);
-          ctx.fillStyle = '#ffe14d';
-          ctx.fillText(`[${kLabel}] AGARRAR`, near.x, near.y - 48);
+          ctx.strokeText(`[${Settings.getLabel('punch')}] AGARRAR`, near.x, near.y - 50);
+          ctx.fillStyle = '#ffd23f';
+          ctx.fillText(`[${Settings.getLabel('punch')}] AGARRAR`, near.x, near.y - 50);
         }
       }
 
-      // Comic starbursts
-      for (const f of this.fx) {
-        Sprites.drawStarburst(ctx, f);
-      }
-
-      // Floating comic text
+      for (const f of this.fx) Sprites.drawStarburst(ctx, f);
       for (const t of this.texts) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, t.life / 0.35);
         ctx.font = `900 ${t.size}px Impact, "Arial Black", sans-serif`;
         ctx.textAlign = 'center';
-        ctx.strokeStyle = '#120e0c';
+        ctx.strokeStyle = '#0c0816';
         ctx.lineWidth = 5;
         ctx.strokeText(t.text, t.x, t.y);
         ctx.fillStyle = t.color;
         ctx.fillText(t.text, t.x, t.y);
         ctx.restore();
       }
-
       ctx.restore();
 
-      // Speech bubbles, comic reaction cut-in & HUD in screen space
+      // 3. Vice Night Lighting Pass (2010 Yellow LED cones + RGB Gamer spill + Pink Ero-Me + Vignette)
+      Lighting.drawWorldLighting(ctx, this.camX, levelLights, this.time, quality, this.currentLevel.key);
+
+      // 4. Foreground Parallax Depth Silhouettes
+      World.drawForeground(ctx, this.camX, quality);
+
+      // 5. Speech, Cut-ins, Anime Boss VS Cutscene & HUD
       this._drawSpeechBubble(ctx);
       Sprites.drawReactionCutIn(ctx, this.reactionCutIn, this.time);
       this._drawHUD(ctx);
+      BossCutscene.draw(ctx, this.time);
 
       ctx.restore();
     }

@@ -13,6 +13,7 @@
     LEVELS,
     Lighting,
     Particles,
+    VFX,
     World,
     Sprites,
     Entities,
@@ -57,7 +58,8 @@
       this.fx = [];
       this.texts = [];
       this.bills = [];
-      Particles.clear(); // Decorative flying bills for Palipa/Felicia
+      Particles.clear();
+      VFX.clear(); // Decorative flying bills for Palipa/Felicia
 
       // Progress & stats
       this.score = 0;
@@ -123,6 +125,7 @@
       this.texts = [];
       this.bills = [];
       Particles.clear();
+      VFX.clear();
       document.getElementById('btn-skip-tut-top').classList.add('hidden');
       document.getElementById('btn-skip-tut-canvas').classList.add('hidden');
     }
@@ -538,6 +541,7 @@
       this.texts = [];
       this.bills = [];
       Particles.clear();
+      VFX.clear();
       this.camX = 0;
       this.camLockX = 0;
       this.goPendingX = null;
@@ -611,6 +615,7 @@
       this.texts = [];
       this.bills = [];
       Particles.clear();
+      VFX.clear();
 
       this.score = prevScore;
       this.koCount = prevKO;
@@ -1002,6 +1007,9 @@
         p.attackDur = 0.34;
         p.stateTimer = 0.34;
         audio.playSpit();
+        VFX.spawnBurst('spit_launch', p.x + p.facing * 28, p.y, 86, { facing: p.facing });
+        Particles.spawnSlimeSplash(p.x + p.facing * 26, p.y, 86, p.facing, 6, '#d9ff70');
+        Lighting.addTransientLight(p.x + p.facing * 32, p.y - 84, 150, 178, 255, 72, 0.85, 0.24);
         this.projectiles.push({
           kind: 'spit',
           fromPlayer: true,
@@ -1023,7 +1031,11 @@
         p.attackDur = 0.48;
         p.stateTimer = 0.48;
         audio.playBurp();
-        this._addShake(0.22, 6);
+        this._addShake(0.24, 7);
+        VFX.spawnBurst('burp_blast', p.x + p.facing * 24, p.y, 84, { facing: p.facing });
+        Particles.spawnToxicBubbles(p.x + p.facing * 64, p.y, 74, 10, '#c8ff4d');
+        Particles.spawnSlimeSplash(p.x + p.facing * 30, p.y, 84, p.facing, 8, '#8ef52e');
+        Lighting.addTransientLight(p.x + p.facing * 56, p.y - 82, 240, 152, 255, 48, 1.15, 0.42);
         this.projectiles.push({
           kind: 'burp',
           fromPlayer: true,
@@ -1038,22 +1050,28 @@
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
-          life: 0.44,
-          maxLife: 0.44,
+          life: 0.46,
+          maxLife: 0.46,
           hitIds: new Set()
         });
       } else if (combo.id === 'fart') {
         p.attackDur = 0.42;
         p.stateTimer = 0.42;
         audio.playFart();
+        this._addShake(0.18, 5);
+        VFX.spawnDecal('fart_ring', p.x - p.facing * 34, p.y + 4, { radius: 64, duration: 2.9 });
+        VFX.spawnBurst('fart_blast', p.x - p.facing * 22, p.y, 44, { facing: p.facing });
+        Particles.spawnDust(p.x - p.facing * 28, p.y, 8, -p.facing);
+        Particles.spawnToxicBubbles(p.x - p.facing * 36, p.y, 44, 12, '#d8ff52');
+        Lighting.addTransientLight(p.x - p.facing * 34, p.y - 44, 230, 148, 245, 42, 1.1, 0.6);
         this.projectiles.push({
           kind: 'fart',
           fromPlayer: true,
           moveTag: 'combo_fart',
-          x: p.x - p.facing * 32,
+          x: p.x - p.facing * 34,
           y: p.y,
-          z: 42,
-          vx: -p.facing * 35,
+          z: 44,
+          vx: -p.facing * 32,
           vy: 0,
           facing: p.facing,
           dmg: Math.round(combo.damage * hypeMult),
@@ -1062,14 +1080,17 @@
           breaksShield: true,
           tickRate: 0.38,
           tickTimer: 0,
-          life: 2.8,
-          maxLife: 2.8,
+          life: 3.0,
+          maxLife: 3.0,
           hitIds: new Set()
         });
       } else if (combo.id === 'booger') {
         p.attackDur = 0.38;
         p.stateTimer = 0.38;
         audio.playBooger();
+        VFX.spawnBurst('spit_launch', p.x + p.facing * 28, p.y, 86, { facing: p.facing });
+        Particles.spawnSlimeSplash(p.x + p.facing * 28, p.y, 86, p.facing, 10, '#a8f532');
+        Lighting.addTransientLight(p.x + p.facing * 34, p.y - 84, 175, 166, 255, 52, 0.95, 0.28);
         this.projectiles.push({
           kind: 'booger',
           fromPlayer: true,
@@ -1099,7 +1120,12 @@
         p.attackDur = 0.68;
         p.stateTimer = 0.68;
         audio.playPuke();
-        this._addShake(0.35, 7);
+        this._addShake(0.42, 9);
+        VFX.triggerScreenFlash('rgba(130, 255, 42, ALPHA)', 0.24, 0.36);
+        VFX.spawnDecal('puke_puddle', p.x + p.facing * 145, p.y + 6, { radius: 82, duration: 4.5 });
+        Particles.spawnSlimeSplash(p.x + p.facing * 52, p.y, 78, p.facing, 16, '#84f526');
+        Particles.spawnToxicBubbles(p.x + p.facing * 130, p.y, 38, 12, '#dcff5e');
+        Lighting.addTransientLight(p.x + p.facing * 110, p.y - 76, 300, 125, 255, 48, 1.35, 0.65);
         this.projectiles.push({
           kind: 'puke',
           fromPlayer: true,
@@ -1115,8 +1141,8 @@
           knockback: combo.knockback,
           pierce: true,
           breaksShield: true,
-          life: 0.62,
-          maxLife: 0.62,
+          life: 0.65,
+          maxLife: 0.65,
           hitIds: new Set()
         });
       }
@@ -1179,7 +1205,24 @@
       this.time += dt;
       Lighting.update(dt);
       Particles.update(dt);
+      VFX.update(dt);
       Achievements.update(rawDt, audio);
+
+      // Live footstep sprint dust & fiery boss crown embers for buttery kinetic feel!
+      if (this.player && this.player.isRunning && this.player.z === 0 && Math.abs(this.player.vx) > 220 && Math.random() < rawDt * 14) {
+        Particles.spawnDust(this.player.x - this.player.facing * 14, this.player.y + 4, 1, this.player.facing);
+      }
+      if (this.enemies && this.enemies.length > 0 && Settings.data.graphics !== 'low') {
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue;
+          if ((e.type === 'boss_palipa' || e.type === 'boss_felicia') && Math.random() < rawDt * 12) {
+            const col = e.type === 'boss_felicia' && Math.random() < 0.35 ? '#ff69b4' : '#ff8c24';
+            Particles.spawnEmber(e.x + (Math.random() - 0.5) * 44, e.y, e.z + 110 + Math.random() * 25, col);
+          } else if (e.type === 'boss_ghibli' && Math.random() < rawDt * 6) {
+            Particles.spawnEmber(e.x + (Math.random() - 0.5) * 32, e.y, e.z + 105, '#38d9ff');
+          }
+        }
+      }
 
       // Subtle atmospheric embers on High quality (extra fiery around Palipa & Felicia!)
       if (Settings.data.graphics === 'high' && (this.mode === 'playing' || this.mode === 'tutorial') && Math.random() < rawDt * 5) {
@@ -1454,8 +1497,14 @@
       const p = this.player;
       const combo = getComboById('belly');
       audio.playBellySlam();
-      this._addShake(0.35, 11);
+      this._addShake(0.38, 12);
       this._spawnStarburst(p.x, p.y - 10, '#ffb733');
+      VFX.spawnDecal('belly_crater', p.x, p.y + 4, { radius: 74, duration: 4.8 });
+      VFX.spawnBurst('belly_wave', p.x, p.y + 4, 0, { scale: 1.1 });
+      VFX.triggerScreenFlash('rgba(255, 170, 32, ALPHA)', 0.28, 0.28);
+      Particles.spawnDust(p.x, p.y, 14, 0);
+      Particles.spawnHitSparks(p.x, p.y, 18, '#ffd23f', 16);
+      Lighting.addTransientLight(p.x, p.y - 24, 300, 255, 175, 48, 1.35, 0.4);
       for (const e of this.enemies) {
         if (e.state === 'dead') continue;
         const dist = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6);
@@ -1528,6 +1577,9 @@
 
       this._spawnStarburst(e.x, e.y - e.z - 58, heavy ? '#ff9924' : '#ffe138');
       Particles.spawnHitSparks(e.x, e.y, e.z + 58, heavy ? '#ff8c24' : '#ffe138', heavy ? 11 : 6);
+      if (heavy) {
+        VFX.spawnBurst('hit_slash', e.x, e.y, e.z + 58, { color: '#ffd23f', scale: 1.05 });
+      }
 
       if (heavy) {
         audio.playPunch(true);
@@ -1809,8 +1861,12 @@
             e.vz = 0;
             if (e.type === 'boss_felicia' && e.state === 'attack' && e.attackType === 'boss_jump') {
               audio.playBellySlam();
-              this._addShake(0.32, 9);
+              this._addShake(0.34, 10);
               this._spawnStarburst(e.x, e.y - 12, '#ff6eb4');
+              VFX.spawnDecal('belly_crater', e.x, e.y + 4, { radius: 62, duration: 4.0 });
+              VFX.spawnBurst('boss_slam', e.x, e.y + 4, 0, { scale: 0.95 });
+              Particles.spawnDust(e.x, e.y, 12, 0);
+              Particles.spawnHitSparks(e.x, e.y, 20, '#ff69b4', 14);
               Lighting.addTransientLight(e.x, e.y - 30, 260, 255, 110, 170, 1.3, 0.35);
               if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.5) < 145) {
                 this._damagePlayer(e.damage + 4, (p.x >= e.x ? 1 : -1) * 360, true);
@@ -2171,12 +2227,21 @@
         if (pr.kind === 'puke' && pr.owner) {
           pr.x = pr.owner.x + pr.facing * 24;
           pr.y = pr.owner.y;
+          if (Math.random() < dt * 24) {
+            Particles.spawnSlimeSplash(pr.x + pr.facing * (120 + Math.random() * 115), pr.y, 30 + Math.random() * 36, pr.facing, 1, '#9ef532');
+          }
         } else {
           pr.x += pr.vx * dt;
           pr.y += pr.vy * dt;
+          if (pr.kind === 'booger' && Math.random() < dt * 22) {
+            Particles.spawnSlimeSplash(pr.x, pr.y, pr.z, -pr.facing, 1, '#a8f532');
+          }
         }
 
         if (pr.kind === 'fart') {
+          if (Math.random() < dt * 7) {
+            Particles.spawnToxicBubbles(pr.x, pr.y, pr.z, 1, '#d8ff52');
+          }
           pr.tickTimer += dt;
           if (pr.tickTimer >= pr.tickRate) {
             pr.tickTimer = 0;
@@ -2213,6 +2278,13 @@
             pr.hitIds.add(e.id);
             const kbDir = pr.kind === 'fart' ? (e.x >= pr.x ? 1 : -1) : pr.facing;
             const knock = pr.kind !== 'spit' && pr.kind !== 'fart';
+            if (pr.kind === 'spit' || pr.kind === 'booger' || pr.kind === 'puke') {
+              VFX.spawnBurst('slime_splat_air', e.x, e.y, e.z + 64, { scale: pr.kind === 'booger' ? 1.2 : 0.9 });
+              VFX.spawnDecal('slime_splat', e.x, e.y + 4, { radius: pr.kind === 'booger' ? 38 : 26 });
+              Particles.spawnSlimeSplash(e.x, e.y, e.z + 60, kbDir, pr.kind === 'booger' ? 11 : 7, '#a8f532');
+            } else if (pr.kind === 'burp' || pr.kind === 'fart') {
+              Particles.spawnToxicBubbles(e.x, e.y, e.z + 55, 6, '#c8ff4d');
+            }
             this._damageEnemy(e, pr.dmg, kbDir * pr.knockback, knock, true, !!pr.breaksShield, pr.moveTag || 'combo');
             if (!pr.pierce) {
               this.projectiles.splice(i, 1);
@@ -2681,9 +2753,12 @@
       // 1. Night Vice Backdrop & Walkable Floor
       World.draw(ctx, this.camX, this.time, this.currentLevel.key);
 
-      // 2. Depth-Sorted Entities (2.5D) with Safe Vice Lighting!
+      // 2. Depth-Sorted Entities (2.5D) with Ground Decals & Safe Vice Lighting!
       ctx.save();
       ctx.translate(-this.camX, 0);
+
+      // Pass 1: Ground-plane VFX decals (acid puddles, seismic craters, slime splats, gas rings)
+      VFX.drawGroundDecals(ctx, this.time);
 
       const renderList = [];
       if (this.player) renderList.push({ y: this.player.y, kind: 'char', ref: this.player });
@@ -2726,6 +2801,7 @@
       }
 
       for (const f of this.fx) Sprites.drawStarburst(ctx, f);
+      VFX.drawForegroundBursts(ctx, this.time);
       Particles.draw(ctx);
       for (const t of this.texts) {
         ctx.save();
@@ -2744,8 +2820,9 @@
       // 3. Vice Night Lighting Pass (2010 Yellow LED cones + RGB Gamer spill + Pink Ero-Me + Vignette)
       Lighting.drawWorldLighting(ctx, this.camX, levelLights, this.time, quality, this.currentLevel.key);
 
-      // 4. Foreground Parallax Depth Silhouettes & Perfect Dodge Screen-Edge Flash
+      // 4. Foreground Parallax Depth Silhouettes & Screen-Space Flashes
       World.drawForeground(ctx, this.camX, quality);
+      VFX.drawScreenFlash(ctx, CONST.WIDTH, CONST.HEIGHT);
       if (this.perfectDodgeFlash > 0) {
         ctx.save();
         const fAlpha = Math.min(0.42, this.perfectDodgeFlash * 1.1);

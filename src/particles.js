@@ -155,6 +155,52 @@
       });
     }
 
+    // Viscous bouncing slime / acid droplets for Spit, Booger, Puke & Burp!
+    spawnSlimeSplash(x, y, z = 62, dir = 1, count = 10, color = '#9ef532') {
+      for (let i = 0; i < count; i++) {
+        this._push({
+          kind: 'slime',
+          x: x + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 12,
+          z: z + (Math.random() - 0.5) * 14,
+          vx: dir * (70 + Math.random() * 220) + (Math.random() - 0.5) * 150,
+          vy: (Math.random() - 0.5) * 55,
+          vz: 95 + Math.random() * 210,
+          size: 3.2 + Math.random() * 4.5,
+          color: i % 3 === 0 ? '#e4ff70' : color,
+          rot: 0,
+          vrot: 0,
+          gravity: 1350,
+          bounce: 0.35,
+          life: 0.52 + Math.random() * 0.34,
+          maxLife: 0.86
+        });
+      }
+    }
+
+    // Floating rising toxic bubbles for Fart, Burp & Acid Puke!
+    spawnToxicBubbles(x, y, z = 44, count = 8, color = '#c4ff4d') {
+      for (let i = 0; i < count; i++) {
+        this._push({
+          kind: 'bubble',
+          x: x + (Math.random() - 0.5) * 44,
+          y: y + (Math.random() - 0.5) * 20,
+          z: z + Math.random() * 26,
+          vx: (Math.random() - 0.5) * 55,
+          vy: (Math.random() - 0.5) * 16,
+          vz: 35 + Math.random() * 68,
+          size: 4 + Math.random() * 5.5,
+          color: i % 2 === 0 ? color : '#7de622',
+          rot: 0,
+          vrot: 0,
+          gravity: -28,
+          bounce: 0,
+          life: 0.65 + Math.random() * 0.45,
+          maxLife: 1.1
+        });
+      }
+    }
+
     update(dt) {
       for (let i = this.list.length - 1; i >= 0; i--) {
         const p = this.list[i];
@@ -227,6 +273,30 @@
           ctx.fillStyle = p.color;
           ctx.beginPath();
           ctx.arc(sx, sy, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'slime') {
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = '#183d08';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, p.size * 1.15, p.size * 0.85, Math.atan2(-p.vz, p.vx || 1), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.beginPath();
+          ctx.arc(sx - p.size * 0.25, sy - p.size * 0.25, p.size * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'bubble') {
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = '#1a4208';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(sx - p.size * 0.32, sy - p.size * 0.32, p.size * 0.3, 0, Math.PI * 2);
           ctx.fill();
         } else {
           // spark streak

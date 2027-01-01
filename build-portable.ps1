@@ -22,6 +22,7 @@ $scripts = @(
   "src/levels.js",
   "src/textures.js",
   "src/particles.js",
+  "src/vfx.js",
   "src/lighting.js",
   "src/assets.js",
   "src/world.js",

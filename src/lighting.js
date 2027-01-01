@@ -7,9 +7,11 @@
   // blend naturally on Big Daddy without ever blowing out or washing out the sprite.
   class LightingEngine {
     constructor() {
+      // 2x HiDPI supersampled offscreen buffer so 1920x1080 sprites stay razor-sharp!
+      this.resScale = 2;
       this.buffer = document.createElement('canvas');
-      this.buffer.width = 320;
-      this.buffer.height = 320;
+      this.buffer.width = 768;
+      this.buffer.height = 768;
       this.bctx = this.buffer.getContext('2d');
       this.tempLights = []; // Transient flashes (gunfire, fire dash, HYPE aura)
     }
@@ -134,35 +136,43 @@
 
       const sample = this.sampleEntityLight(worldX, worldY, levelLights, time);
 
-      // High quality: offscreen masked tinting so light ONLY affects opaque sprite pixels!
-      if (quality === 'high' && dw <= 300 && dh <= 300) {
-        const bw = Math.ceil(dw) + 4;
-        const bh = Math.ceil(dh) + 4;
+      // High quality: 2x HiDPI supersampled offscreen masked tinting so light ONLY affects opaque sprite pixels with zero blur!
+      if (quality === 'high' && dw <= 360 && dh <= 360) {
+        const rs = this.resScale || 2;
+        const pad = 2;
+        const bw = Math.ceil(dw + pad * 2);
+        const bh = Math.ceil(dh + pad * 2);
+        const pbw = Math.min(this.buffer.width, bw * rs);
+        const pbh = Math.min(this.buffer.height, bh * rs);
         const bctx = this.bctx;
-        bctx.clearRect(0, 0, bw, bh);
+
+        bctx.setTransform(1, 0, 0, 1, 0, 0);
+        bctx.clearRect(0, 0, pbw, pbh);
+        bctx.imageSmoothingEnabled = true;
+        bctx.imageSmoothingQuality = 'high';
 
         bctx.globalCompositeOperation = 'source-over';
-        bctx.drawImage(img, 2, 2, dw, dh);
+        bctx.drawImage(img, pad * rs, pad * rs, dw * rs, dh * rs);
 
         // Apply clamped light color mask ONLY inside sprite silhouette
         bctx.globalCompositeOperation = 'source-atop';
         if (hypeActive) {
-          bctx.fillStyle = 'rgba(255, 214, 74, 0.26)';
+          bctx.fillStyle = 'rgba(255, 214, 74, 0.25)';
         } else if (sample.isDark) {
           bctx.fillStyle = `rgba(${sample.r}, ${sample.g}, ${sample.b}, ${sample.alpha.toFixed(3)})`;
         } else {
-          // Subtle soft-light/tint blend without washing out outlines
-          bctx.fillStyle = `rgba(${sample.r}, ${sample.g}, ${sample.b}, ${(sample.alpha * 0.82).toFixed(3)})`;
+          // Subtle soft-light/tint blend without washing out crisp cartoon ink outlines
+          bctx.fillStyle = `rgba(${sample.r}, ${sample.g}, ${sample.b}, ${(sample.alpha * 0.80).toFixed(3)})`;
         }
-        bctx.fillRect(0, 0, bw, bh);
+        bctx.fillRect(0, 0, pbw, pbh);
 
         // Subtle directional rim edge from dominant nearby light (LED / gamer RGB)
         if (!sample.isDark && sample.alpha > 0.1) {
-          const grad = bctx.createLinearGradient(sample.dir < 0 ? 0 : bw, 0, sample.dir < 0 ? bw : 0, 0);
-          grad.addColorStop(0, `rgba(${sample.r}, ${sample.g}, ${sample.b}, ${(sample.alpha * 0.45).toFixed(3)})`);
+          const grad = bctx.createLinearGradient(sample.dir < 0 ? 0 : pbw, 0, sample.dir < 0 ? pbw : 0, 0);
+          grad.addColorStop(0, `rgba(${sample.r}, ${sample.g}, ${sample.b}, ${(sample.alpha * 0.48).toFixed(3)})`);
           grad.addColorStop(0.45, 'rgba(0,0,0,0)');
           bctx.fillStyle = grad;
-          bctx.fillRect(0, 0, bw, bh);
+          bctx.fillRect(0, 0, pbw, pbh);
         }
 
         bctx.globalCompositeOperation = 'source-over';
@@ -171,10 +181,10 @@
           ctx.save();
           ctx.shadowColor = '#ffd54a';
           ctx.shadowBlur = 16;
-          ctx.drawImage(this.buffer, 0, 0, bw, bh, dx - 2, dy - 2, bw, bh);
+          ctx.drawImage(this.buffer, 0, 0, pbw, pbh, dx - pad, dy - pad, bw, bh);
           ctx.restore();
         } else {
-          ctx.drawImage(this.buffer, 0, 0, bw, bh, dx - 2, dy - 2, bw, bh);
+          ctx.drawImage(this.buffer, 0, 0, pbw, pbh, dx - pad, dy - pad, bw, bh);
         }
         return;
       }

@@ -5,7 +5,7 @@ Beat 'em up 2.5D urbano nocturno estilo **Vice** en **HTML5 Canvas Full HD (`192
 🌐 **Jugar directo en la web (GitHub Pages):** https://maurosanvargas.github.io/HOBO_DADDY/
 
 > 🤖 **¿Eres una IA (o le pasas este repo a una IA) para tunear el juego?**
-> Lee primero [`AGENTS.md`](./AGENTS.md): ahí está la arquitectura exacta, el orden de los 17 scripts, las reglas de iluminación/texturas/música y el guiño especial para colaboradores.
+> Lee primero [`AGENTS.md`](./AGENTS.md): ahí está la arquitectura exacta, el orden de los 18 scripts, los 70 sprites HD, el motor multicapa de VFX (`src/vfx.js`), el buffer de iluminación 2× HiDPI y el guiño especial para colaboradores.
 
 ---
 
@@ -54,10 +54,10 @@ Para conectar pistas exportadas de **FL Studio** (`.mp3` o `.ogg`):
 ├── assets/
 │   ├── music/
 │   │   └── tracks.js                         # Manifiesto Plug & Play para pistas de FL Studio (.mp3/.ogg)
-│   ├── raw/                                  # Hojas originales 3x2 / 2x2 (fondo #FF00FF)
-│   ├── frames/                               # Sprites unificados de Big Daddy v2 (cuerpo + 6 caras reactivas HUD)
-│   ├── bosses/                               # 18 sprites de combate de Palipa, Felicia Smoke y Profesor Ghibli
-│   └── vs/                                   # 4 artes grandes estilo anime para escenas pre-jefe
+│   ├── raw/                                  # 13 hojas originales 3x2 / 2x2 (fondo #FF00FF)
+│   ├── frames/                               # 30 sprites HD (2x) de Big Daddy v2 (caminata 6-pasos, sprint puro + 6 caras HUD)
+│   ├── bosses/                               # 36 sprites HD (12 por jefe: Palipa, Felicia Smoke y Profesor Ghibli)
+│   └── vs/                                   # 4 artes grandes HD estilo anime para escenas pre-jefe
 ├── src/
 │   ├── constants.js                          # Espacio lógico 960x540, dificultades y física base
 │   ├── settings.js                           # Persistencia localStorage: calidad gráfica, 4 volúmenes y remapeo de teclas
@@ -66,20 +66,20 @@ Para conectar pistas exportadas de **FL Studio** (`.mp3` o `.ogg`):
 │   ├── combos.js                             # 6 combos especiales + motor Anti-Spam (StyleTracker C → BIG DADDY!)
 │   ├── levels.js                             # 3 niveles completos, zonas, luces LED/RGB/neón, props y oleadas
 │   ├── textures.js                           # Texturas procedurales 256x256 pre-horneadas (ladrillo, concreto, asfalto, club, espuma)
-│   ├── particles.js                          # Partículas físicas 2.5D con gravedad/rebote (chispas, astillas, vidrios, polvo, brasas)
-│   ├── lighting.js                           # Iluminación dinámica Vice con mezcla ponderada RGB y tope anti-sobreexposición
-│   ├── assets.js                             # Cargador de sprites PNG desde assets/
+│   ├── particles.js                          # Partículas físicas 2.5D con gravedad/rebote (chispas, astillas, vidrios, baba, burbujas, brasas)
+│   ├── vfx.js                                # Motor multicapa procedural de combos (cero PNGs: 5–6 capas para peo, eructo, vómito, moco, escupitajo, panzazo y jefes)
+│   ├── lighting.js                           # Iluminación dinámica Vice con buffer 2x HiDPI (768x768) y tope anti-sobreexposición
+│   ├── assets.js                             # Cargador de los 70 sprites HD PNG desde assets/
 │   ├── world.js                              # Render nocturno Vice optimizado con patrones, basurero 2.5D, Kick K, Ero-Me y parallax
-│   ├── sprites.js                            # Render iluminado de Big Daddy v2, 3 jefes y enemigos urbanos no infantiles
+│   ├── sprites.js                            # Render HD iluminado de Big Daddy v2 (caminata/sprint suaves), 3 jefes (12 frames c/u) y enemigos urbanos
 │   ├── entities.js                           # Arquetipos de enemigos, los 3 jefes, props 2.5D (incl. sillas gamer) y comida
 │   ├── cutscenes.js                          # Escenas pre-jefe estilo anime con speedlines y artes VS
 │   ├── tutorial.js                           # Tutorial interactivo por pasos con sprites 3D de botones arcade y consejo de HYPE
 │   └── engine.js                             # Loop 60 FPS (Full HD 2x), cámara look-ahead, GO! en llamas, Esquive Perfecto, pisotón e IA
 ├── dist/
-│   └── BIG-DADDY-LA-PELEA-POR-FELICIA.html   # Build portátil offline autocontenido (~3.1 MB)
-├── process-sprites.ps1                       # Recorta las hojas de assets/raw/, limpia fondo magenta y regenera src/assets.js
-├── make-walk-frames.ps1                      # Helper temporal de frames de caminata (mientras se generan los 6+6 frames definitivos)
-├── build-portable.ps1                        # Empaqueta todo (incluyendo los PNG en base64) en dist/
+│   └── BIG-DADDY-LA-PELEA-POR-FELICIA.html   # Build portátil offline autocontenido (~9.0 MB con 70 PNGs HD)
+├── process-sprites.ps1                       # Recorta las 13 hojas de assets/raw/ en 2x HD, limpia fondo magenta y regenera src/assets.js
+├── build-portable.ps1                        # Empaqueta todo (incluyendo los 70 PNG HD en base64) en dist/
 ├── AGENTS.md                                 # Guía técnica completa para IAs + gatillado VIP
 └── CLAUDE.md                                 # Puntero corto hacia AGENTS.md
 ```

@@ -219,37 +219,65 @@ $jobs = @(
   @{ key = "face_smug";     dir = $framesDir; rel = "assets/frames/face_smug.png";     sheet = "hero_faces_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
   @{ key = "face_ultimate"; dir = $framesDir; rel = "assets/frames/face_ultimate.png"; sheet = "hero_faces_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 128; maxH = 128 },
 
-  # Big Daddy v2 Extra Actions (6 — original v2 anchor sheet)
-  @{ key = "walk2";         dir = $framesDir; rel = "assets/frames/walk2.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  # Big Daddy v2 Dedicated 4-Pose Walk Cycle (full-body legs, arms & torso rotation!)
+  @{ key = "walk1";         dir = $framesDir; rel = "assets/frames/walk1.png";         sheet = "hero_walk_sheet.jpg";   col = 0; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "walk2";         dir = $framesDir; rel = "assets/frames/walk2.png";         sheet = "hero_walk_sheet.jpg";   col = 1; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "walk3";         dir = $framesDir; rel = "assets/frames/walk3.png";         sheet = "hero_walk_sheet.jpg";   col = 2; row = 0; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+  @{ key = "walk4";         dir = $framesDir; rel = "assets/frames/walk4.png";         sheet = "hero_walk_sheet.jpg";   col = 0; row = 1; cols = 3; rows = 2; maxW = 210; maxH = 175 },
+
+  # Big Daddy v2 Dedicated Athletic Sprint Cycle (forward lean, zero walk mixing!)
+  @{ key = "run1";          dir = $framesDir; rel = "assets/frames/run1.png";          sheet = "hero_sprint_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 225; maxH = 170 },
+  @{ key = "run2";          dir = $framesDir; rel = "assets/frames/run2.png";          sheet = "hero_sprint_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 165 },
+  @{ key = "run3";          dir = $framesDir; rel = "assets/frames/run3.png";          sheet = "hero_sprint_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 225; maxH = 168 },
+
+  # Big Daddy v2 Extra Actions (5 — original v2 anchor sheet)
   @{ key = "jump";          dir = $framesDir; rel = "assets/frames/jump.png";          sheet = "hero_extra_sheet.jpg";  col = 1; row = 0; cols = 3; rows = 2; maxW = 215; maxH = 175 },
   @{ key = "dash";          dir = $framesDir; rel = "assets/frames/dash.png";          sheet = "hero_extra_sheet.jpg";  col = 2; row = 0; cols = 3; rows = 2; maxW = 225; maxH = 158 },
   @{ key = "carry";         dir = $framesDir; rel = "assets/frames/carry.png";         sheet = "hero_extra_sheet.jpg";  col = 0; row = 1; cols = 3; rows = 2; maxW = 210; maxH = 192 },
   @{ key = "uppercut";      dir = $framesDir; rel = "assets/frames/uppercut.png";      sheet = "hero_extra_sheet.jpg";  col = 1; row = 1; cols = 3; rows = 2; maxW = 220; maxH = 196 },
   @{ key = "victory";       dir = $framesDir; rel = "assets/frames/victory.png";       sheet = "hero_extra_sheet.jpg";  col = 2; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 196 },
 
-  # Boss 1: PALIPA (6)
-  @{ key = "palipa_idle";   dir = $bossesDir; rel = "assets/bosses/palipa_idle.png";   sheet = "boss_palipa_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
-  @{ key = "palipa_walk";   dir = $bossesDir; rel = "assets/bosses/palipa_walk.png";   sheet = "boss_palipa_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
-  @{ key = "palipa_shoot";  dir = $bossesDir; rel = "assets/bosses/palipa_shoot.png";  sheet = "boss_palipa_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 260; maxH = 210 },
-  @{ key = "palipa_dash";   dir = $bossesDir; rel = "assets/bosses/palipa_dash.png";   sheet = "boss_palipa_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 260; maxH = 205 },
-  @{ key = "palipa_hurt";   dir = $bossesDir; rel = "assets/bosses/palipa_hurt.png";   sheet = "boss_palipa_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 205 },
-  @{ key = "palipa_down";   dir = $bossesDir; rel = "assets/bosses/palipa_down.png";   sheet = "boss_palipa_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 245; maxH = 135 },
+  # Boss 1: PALIPA (12 smooth frames — uniform maxH=210 standing height so zero size pop!)
+  @{ key = "palipa_idle";   dir = $bossesDir; rel = "assets/bosses/palipa_idle.png";   sheet = "boss_palipa_sheet.jpg";      col = 0; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_idle2";  dir = $bossesDir; rel = "assets/bosses/palipa_idle2.png";  sheet = "boss_palipa_anim_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_walk";   dir = $bossesDir; rel = "assets/bosses/palipa_walk.png";   sheet = "boss_palipa_sheet.jpg";      col = 1; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_walk2";  dir = $bossesDir; rel = "assets/bosses/palipa_walk2.png";  sheet = "boss_palipa_anim_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_walk3";  dir = $bossesDir; rel = "assets/bosses/palipa_walk3.png";  sheet = "boss_palipa_anim_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_walk4";  dir = $bossesDir; rel = "assets/bosses/palipa_walk4.png";  sheet = "boss_palipa_anim_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "palipa_shoot";  dir = $bossesDir; rel = "assets/bosses/palipa_shoot.png";  sheet = "boss_palipa_sheet.jpg";      col = 2; row = 0; cols = 3; rows = 2; maxW = 305; maxH = 210 },
+  @{ key = "palipa_shoot2"; dir = $bossesDir; rel = "assets/bosses/palipa_shoot2.png"; sheet = "boss_palipa_anim_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 305; maxH = 210 },
+  @{ key = "palipa_dash";   dir = $bossesDir; rel = "assets/bosses/palipa_dash.png";   sheet = "boss_palipa_sheet.jpg";      col = 0; row = 1; cols = 3; rows = 2; maxW = 300; maxH = 205 },
+  @{ key = "palipa_dash2";  dir = $bossesDir; rel = "assets/bosses/palipa_dash2.png";  sheet = "boss_palipa_anim_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 300; maxH = 205 },
+  @{ key = "palipa_hurt";   dir = $bossesDir; rel = "assets/bosses/palipa_hurt.png";   sheet = "boss_palipa_sheet.jpg";      col = 1; row = 1; cols = 3; rows = 2; maxW = 280; maxH = 205 },
+  @{ key = "palipa_down";   dir = $bossesDir; rel = "assets/bosses/palipa_down.png";   sheet = "boss_palipa_sheet.jpg";      col = 2; row = 1; cols = 3; rows = 2; maxW = 265; maxH = 135 },
 
-  # Boss 2: FELICIA SMOKE (6)
-  @{ key = "felicia_idle";  dir = $bossesDir; rel = "assets/bosses/felicia_idle.png";  sheet = "boss_felicia_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
-  @{ key = "felicia_walk";  dir = $bossesDir; rel = "assets/bosses/felicia_walk.png";  sheet = "boss_felicia_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 235; maxH = 210 },
-  @{ key = "felicia_shoot"; dir = $bossesDir; rel = "assets/bosses/felicia_shoot.png"; sheet = "boss_felicia_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 260; maxH = 210 },
-  @{ key = "felicia_jump";  dir = $bossesDir; rel = "assets/bosses/felicia_jump.png";  sheet = "boss_felicia_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 250; maxH = 215 },
-  @{ key = "felicia_hurt";  dir = $bossesDir; rel = "assets/bosses/felicia_hurt.png";  sheet = "boss_felicia_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 205 },
-  @{ key = "felicia_down";  dir = $bossesDir; rel = "assets/bosses/felicia_down.png";  sheet = "boss_felicia_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 245; maxH = 135 },
+  # Boss 2: FELICIA SMOKE (12 smooth frames — uniform maxH=210 standing height so zero size pop!)
+  @{ key = "felicia_idle";   dir = $bossesDir; rel = "assets/bosses/felicia_idle.png";   sheet = "boss_felicia_sheet.jpg";      col = 0; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_idle2";  dir = $bossesDir; rel = "assets/bosses/felicia_idle2.png";  sheet = "boss_felicia_anim_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_walk";   dir = $bossesDir; rel = "assets/bosses/felicia_walk.png";   sheet = "boss_felicia_sheet.jpg";      col = 1; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_walk2";  dir = $bossesDir; rel = "assets/bosses/felicia_walk2.png";  sheet = "boss_felicia_anim_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_walk3";  dir = $bossesDir; rel = "assets/bosses/felicia_walk3.png";  sheet = "boss_felicia_anim_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_walk4";  dir = $bossesDir; rel = "assets/bosses/felicia_walk4.png";  sheet = "boss_felicia_anim_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 295; maxH = 210 },
+  @{ key = "felicia_shoot";  dir = $bossesDir; rel = "assets/bosses/felicia_shoot.png";  sheet = "boss_felicia_sheet.jpg";      col = 2; row = 0; cols = 3; rows = 2; maxW = 305; maxH = 210 },
+  @{ key = "felicia_shoot2"; dir = $bossesDir; rel = "assets/bosses/felicia_shoot2.png"; sheet = "boss_felicia_anim_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 305; maxH = 210 },
+  @{ key = "felicia_jump";   dir = $bossesDir; rel = "assets/bosses/felicia_jump.png";   sheet = "boss_felicia_sheet.jpg";      col = 0; row = 1; cols = 3; rows = 2; maxW = 295; maxH = 215 },
+  @{ key = "felicia_jump2";  dir = $bossesDir; rel = "assets/bosses/felicia_jump2.png";  sheet = "boss_felicia_anim_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 295; maxH = 215 },
+  @{ key = "felicia_hurt";   dir = $bossesDir; rel = "assets/bosses/felicia_hurt.png";   sheet = "boss_felicia_sheet.jpg";      col = 1; row = 1; cols = 3; rows = 2; maxW = 280; maxH = 205 },
+  @{ key = "felicia_down";   dir = $bossesDir; rel = "assets/bosses/felicia_down.png";   sheet = "boss_felicia_sheet.jpg";      col = 2; row = 1; cols = 3; rows = 2; maxW = 265; maxH = 135 },
 
-  # Boss 3: PROFESOR GHIBLI (6)
-  @{ key = "ghibli_idle";   dir = $bossesDir; rel = "assets/bosses/ghibli_idle.png";   sheet = "boss_ghibli_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
-  @{ key = "ghibli_walk";   dir = $bossesDir; rel = "assets/bosses/ghibli_walk.png";   sheet = "boss_ghibli_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
-  @{ key = "ghibli_mic";    dir = $bossesDir; rel = "assets/bosses/ghibli_mic.png";    sheet = "boss_ghibli_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 230; maxH = 195 },
-  @{ key = "ghibli_chair";  dir = $bossesDir; rel = "assets/bosses/ghibli_chair.png";  sheet = "boss_ghibli_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 265; maxH = 215 },
-  @{ key = "ghibli_hurt";   dir = $bossesDir; rel = "assets/bosses/ghibli_hurt.png";   sheet = "boss_ghibli_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 195 },
-  @{ key = "ghibli_down";   dir = $bossesDir; rel = "assets/bosses/ghibli_down.png";   sheet = "boss_ghibli_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 120 },
+  # Boss 3: PROFESOR GHIBLI (12 smooth frames!)
+  @{ key = "ghibli_idle";   dir = $bossesDir; rel = "assets/bosses/ghibli_idle.png";   sheet = "boss_ghibli_sheet.jpg";      col = 0; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_idle2";  dir = $bossesDir; rel = "assets/bosses/ghibli_idle2.png";  sheet = "boss_ghibli_anim_sheet.jpg"; col = 0; row = 1; cols = 3; rows = 2; maxW = 205; maxH = 195 },
+  @{ key = "ghibli_walk";   dir = $bossesDir; rel = "assets/bosses/ghibli_walk.png";   sheet = "boss_ghibli_sheet.jpg";      col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_walk2";  dir = $bossesDir; rel = "assets/bosses/ghibli_walk2.png";  sheet = "boss_ghibli_anim_sheet.jpg"; col = 0; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_walk3";  dir = $bossesDir; rel = "assets/bosses/ghibli_walk3.png";  sheet = "boss_ghibli_anim_sheet.jpg"; col = 1; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_walk4";  dir = $bossesDir; rel = "assets/bosses/ghibli_walk4.png";  sheet = "boss_ghibli_anim_sheet.jpg"; col = 2; row = 0; cols = 3; rows = 2; maxW = 200; maxH = 195 },
+  @{ key = "ghibli_mic";    dir = $bossesDir; rel = "assets/bosses/ghibli_mic.png";    sheet = "boss_ghibli_sheet.jpg";      col = 2; row = 0; cols = 3; rows = 2; maxW = 230; maxH = 195 },
+  @{ key = "ghibli_mic2";   dir = $bossesDir; rel = "assets/bosses/ghibli_mic2.png";   sheet = "boss_ghibli_anim_sheet.jpg"; col = 1; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 195 },
+  @{ key = "ghibli_chair";  dir = $bossesDir; rel = "assets/bosses/ghibli_chair.png";  sheet = "boss_ghibli_sheet.jpg";      col = 0; row = 1; cols = 3; rows = 2; maxW = 265; maxH = 215 },
+  @{ key = "ghibli_chair2"; dir = $bossesDir; rel = "assets/bosses/ghibli_chair2.png"; sheet = "boss_ghibli_anim_sheet.jpg"; col = 2; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 195 },
+  @{ key = "ghibli_hurt";   dir = $bossesDir; rel = "assets/bosses/ghibli_hurt.png";   sheet = "boss_ghibli_sheet.jpg";      col = 1; row = 1; cols = 3; rows = 2; maxW = 215; maxH = 195 },
+  @{ key = "ghibli_down";   dir = $bossesDir; rel = "assets/bosses/ghibli_down.png";   sheet = "boss_ghibli_sheet.jpg";      col = 2; row = 1; cols = 3; rows = 2; maxW = 240; maxH = 120 },
 
   # Anime VS Portraits (4 — 2x2 grid)
   @{ key = "vs_big_daddy";  dir = $vsDir;     rel = "assets/vs/vs_big_daddy.png";      sheet = "vs_portraits_sheet.jpg"; col = 0; row = 0; cols = 2; rows = 2; maxW = 360; maxH = 340 },
@@ -263,6 +291,9 @@ $sbManifest = New-Object System.Text.StringBuilder
 [void]$sbManifest.AppendLine("  window.HoboGame = window.HoboGame || {};")
 [void]$sbManifest.AppendLine("  const MANIFEST = {")
 
+# 2x HiDPI Retina Sprite Export!
+# PNGs are exported up to 2x logical size (preserving 100% of raw 448x378 cell detail!)
+# while manifest w/h stay in clean 960x540 logical units so proportions remain rock-solid!
 $totalBytes = 0
 for ($i = 0; $i -lt $jobs.Count; $i++) {
   $j = $jobs[$i]
@@ -271,12 +302,21 @@ for ($i = 0; $i -lt $jobs.Count; $i++) {
     throw "Missing raw sheet: $srcPath"
   }
   $outPath = Join-Path $projectRoot ($j.rel -replace '/', '\')
-  $dims = [SpriteProcessor]::ProcessCell($srcPath, $j.col, $j.row, $j.cols, $j.rows, $outPath, $j.maxW, $j.maxH)
+  $hdW = [int]($j.maxW * 2)
+  $hdH = [int]($j.maxH * 2)
+  $dims = [SpriteProcessor]::ProcessCell($srcPath, $j.col, $j.row, $j.cols, $j.rows, $outPath, $hdW, $hdH)
+  $pngW = $dims[0]
+  $pngH = $dims[1]
+  # Compute consistent logical size normalized to (j.maxW, j.maxH)
+  $lScale = [Math]::Min([double]$j.maxW / $pngW, [double]$j.maxH / $pngH)
+  if ($lScale -gt 1.0) { $lScale = 1.0 }
+  $logW = [Math]::Max(1, [int][Math]::Round($pngW * $lScale))
+  $logH = [Math]::Max(1, [int][Math]::Round($pngH * $lScale))
   $len = (Get-Item $outPath).Length
   $totalBytes += $len
   $comma = if ($i -lt $jobs.Count - 1) { "," } else { "" }
-  [void]$sbManifest.AppendLine("    $($j.key): { w: $($dims[0]), h: $($dims[1]), url: '$($j.rel)' }$comma")
-  Write-Host ("Sliced {0,-15} -> {1}x{2} ({3} KB)" -f $j.key, $dims[0], $dims[1], [math]::Round($len / 1024, 1))
+  [void]$sbManifest.AppendLine("    $($j.key): { w: $logW, h: $logH, pw: $pngW, ph: $pngH, url: '$($j.rel)' }$comma")
+  Write-Host ("Sliced {0,-15} -> HD {1}x{2} (logical {3}x{4}, {5} KB)" -f $j.key, $pngW, $pngH, $logW, $logH, [math]::Round($len / 1024, 1))
 }
 
 [void]$sbManifest.AppendLine("  };")
@@ -284,7 +324,7 @@ for ($i = 0; $i -lt $jobs.Count; $i++) {
 [void]$sbManifest.AppendLine("  Object.keys(MANIFEST).forEach((k) => {")
 [void]$sbManifest.AppendLine("    const img = new Image();")
 [void]$sbManifest.AppendLine("    img.src = MANIFEST[k].url;")
-[void]$sbManifest.AppendLine("    CACHE[k] = { img, w: MANIFEST[k].w, h: MANIFEST[k].h };")
+[void]$sbManifest.AppendLine("    CACHE[k] = { img, w: MANIFEST[k].w, h: MANIFEST[k].h, pw: MANIFEST[k].pw, ph: MANIFEST[k].ph };")
 [void]$sbManifest.AppendLine("  });")
 [void]$sbManifest.AppendLine("  window.HoboGame.Assets = {")
 [void]$sbManifest.AppendLine("    map: CACHE,")
@@ -296,4 +336,4 @@ for ($i = 0; $i -lt $jobs.Count; $i++) {
 
 $assetsJs = Join-Path $projectRoot "src\assets.js"
 [System.IO.File]::WriteAllText($assetsJs, $sbManifest.ToString(), (New-Object System.Text.UTF8Encoding($false)))
-Write-Host ("ALL 45 SPRITES READY! Total PNGs: {0} KB | Manifest: src/assets.js" -f [math]::Round($totalBytes / 1024, 1))
+Write-Host ("ALL $($jobs.Count) HD SPRITES READY! Total PNGs: {0} KB | Manifest: src/assets.js" -f [math]::Round($totalBytes / 1024, 1))

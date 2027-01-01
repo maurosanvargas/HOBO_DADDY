@@ -52,14 +52,14 @@
       return true;
     }
 
-    // Golden dash afterimage trail
-    if (c.dashTimer > 0 && hs.dash && hs.dash.img.complete) {
+    // Golden dash / sprint afterimage trail
+    if ((c.dashTimer > 0 || (c.isRunning && Math.abs(c.vx) > 220)) && hs.dash && hs.dash.img.complete) {
       ctx.save();
-      ctx.globalAlpha = 0.35;
-      const ds = hs.dash;
+      ctx.globalAlpha = c.dashTimer > 0 ? 0.36 : 0.16;
+      const ds = c.dashTimer > 0 ? hs.dash : (hs.run2 || hs.dash);
       const dw = ds.w * 0.80;
       const dh = ds.h * 0.80;
-      ctx.translate(c.x - c.facing * 26, c.y - c.z + 4);
+      ctx.translate(c.x - c.facing * (c.dashTimer > 0 ? 28 : 16), c.y - c.z + 4);
       ctx.scale(c.facing, 1);
       ctx.drawImage(ds.img, -dw / 2, -dh, dw, dh);
       ctx.restore();
@@ -132,28 +132,39 @@
       frameKey = hs.carry && hs.carry.img.complete ? 'carry' : 'idle';
       if (moving) offsetY = 4 - Math.abs(Math.sin(time * 9)) * 4;
     } else if (c.z > 6) {
-      frameKey = hs.jump && hs.jump.img.complete ? 'jump' : 'walk';
+      frameKey = hs.jump && hs.jump.img.complete ? 'jump' : 'walk1';
+      rot = (c.vz || 0) > 0 ? -0.05 : 0.05;
     } else if (moving) {
-      // Smooth 4-phase dedicated walk/run cycle (NEVER interrupts with fighting idle stance!)
+      // Dedicated full-body animations (ZERO idle/walk mixing!)
       if (c.isRunning) {
-        const freq = 13;
-        const stepPhase = Math.floor((time * freq) % 4);
-        const runSeq = ['walk', 'dash', 'walk2', 'walk_pass'];
-        frameKey = runSeq[stepPhase];
-        offsetY = 4 - Math.abs(Math.sin(time * freq * 0.5 * Math.PI)) * 6;
-        rot = 0.08;
+        // Pure athletic forward-lean sprint cycle (run1 -> run2 -> run3 -> dash) + 60fps spring arc!
+        const freq = 13.5;
+        const phase = (time * freq) % 4;
+        const idx = Math.floor(phase);
+        const runSeq = ['run1', 'run2', 'run3', 'dash'];
+        frameKey = runSeq[idx];
+        const arc = Math.abs(Math.sin(phase * Math.PI * 0.5));
+        offsetY = 4 - arc * 7.5;
+        rot = 0.04 + arc * 0.035;
+        sx = 1 + (1 - arc) * 0.03;
+        sy = 1 - (1 - arc) * 0.025;
       } else {
-        const freq = 9.5;
-        const stepPhase = Math.floor((time * freq) % 4);
-        const walkSeq = ['walk', 'walk_pass', 'walk2', 'walk_pass'];
-        frameKey = walkSeq[stepPhase];
-        const bob = stepPhase === 1 || stepPhase === 3 ? 3.5 : 0;
-        offsetY = 4 - bob;
-        rot = 0.025;
+        // True full-body 6-phase walk cycle with alternating L/R legs, arm counter-swing & torso rotation!
+        const freq = 10.5;
+        const phase = (time * freq) % 6;
+        const idx = Math.floor(phase);
+        const walkSeq = ['walk1', 'walk2', 'walk3', 'walk4', 'walk2', 'walk3'];
+        frameKey = walkSeq[idx];
+        // Continuous 60fps stride vertical arc & subtle hip bounce (2 arcs per full 6-frame cycle)
+        const strideWave = Math.sin((phase / 3) * Math.PI);
+        offsetY = 4 - Math.max(0, strideWave) * 4.5;
+        rot = 0.015 + Math.cos((phase / 3) * Math.PI) * 0.018;
+        sy = 1 + strideWave * 0.014;
+        sx = 1 - strideWave * 0.01;
       }
     } else {
-      const breath = Math.sin(time * 4.5);
-      sy = 1 + breath * 0.018;
+      const breath = Math.sin(time * 4.8);
+      sy = 1 + breath * 0.02;
       sx = 1 - breath * 0.012;
     }
 
@@ -266,6 +277,7 @@
   }
 
   // Draw the 3 Illustrated Bosses (Palipa, Felicia Smoke, Profesor Ghibli)
+  // Now upgraded to 12 HD frames per boss + 60fps squash/stretch, velocity lean, recoil jolt & trails!
   function drawBossSprite(ctx, c, time, lights, quality) {
     const assets = window.HoboGame.Assets;
     if (!assets) return false;
@@ -299,35 +311,109 @@
 
     let pose = 'idle';
     let scale = prefix === 'ghibli_' ? 0.84 : 0.78;
-    const moving = Math.abs(c.vx) > 12 || Math.abs(c.vy) > 12;
+    let offsetY = 6;
+    let offsetX = 0;
+    let rot = 0;
+    let sx = 1;
+    let sy = 1;
+
+    const speed = Math.hypot(c.vx || 0, c.vy || 0);
+    const moving = speed > 12;
 
     if (isLying) {
       pose = 'down';
       scale = 0.74;
     } else if (c.state === 'hurt' || c.state === 'knockback') {
       pose = 'hurt';
+      rot = c.state === 'knockback' ? 0.16 : 0.06;
+      sx = 1.05;
+      sy = 0.95;
+    } else if (c.telegraphTimer > 0) {
+      // Anticipation crouch / windup tremor before unleashing boss special!
+      pose = Math.floor(time * 12) % 2 === 0 ? 'idle2' : 'idle';
+      const charge = Math.sin(time * 38) * 0.03;
+      sx = 1.06 + charge;
+      sy = 0.93 - charge;
+      offsetY = 9;
     } else if (c.state === 'attack') {
+      const ap = c.attackProgress || 0;
       if (prefix === 'palipa_') {
-        pose = c.attackType === 'boss_dash' ? 'dash' : 'shoot';
+        if (c.attackType === 'boss_dash') {
+          pose = Math.floor(time * 14) % 2 === 0 ? 'dash' : 'dash2';
+          rot = -0.08;
+          sx = 1.06;
+          sy = 0.95;
+        } else {
+          pose = Math.floor(time * 14) % 2 === 0 ? 'shoot' : 'shoot2';
+          const kick = Math.sin(time * 42) * 3.5;
+          offsetX = kick;
+          sx = 1 + Math.abs(kick) * 0.01;
+        }
       } else if (prefix === 'felicia_') {
-        pose = c.attackType === 'boss_jump' ? 'jump' : 'shoot';
+        if (c.attackType === 'boss_jump') {
+          pose = (c.vz || 0) > -60 ? 'jump' : 'jump2';
+          rot = (c.vz || 0) > 0 ? -0.08 : 0.09;
+        } else {
+          pose = Math.floor(time * 14) % 2 === 0 ? 'shoot' : 'shoot2';
+          offsetX = Math.sin(time * 42) * 3.5;
+        }
       } else if (prefix === 'ghibli_') {
-        pose = c.attackType === 'boss_chair' ? 'chair' : 'mic';
+        if (c.attackType === 'boss_chair') {
+          // Windup holding gaming chair -> empty-hand athletic release follow-through!
+          pose = ap < 0.42 ? 'chair' : 'chair2';
+          rot = ap < 0.42 ? 0.07 : -0.09;
+          offsetX = ap >= 0.42 ? -Math.sin((ap - 0.42) * Math.PI) * 10 : 4;
+        } else {
+          pose = Math.floor(time * 11) % 2 === 0 ? 'mic' : 'mic2';
+          const pulse = Math.sin(time * 28) * 0.035;
+          sx = 1 + pulse;
+          sy = 1 - pulse * 0.6;
+        }
       }
     } else if (moving) {
-      pose = Math.sin(time * 10) >= 0 ? 'walk' : 'idle';
+      // Smooth 6-phase 11 FPS boss walk/run cycle + 60fps stride bounce & forward velocity tilt!
+      const freq = prefix === 'ghibli_' ? 10.5 : 12.0;
+      const phase = (time * freq) % 6;
+      const idx = Math.floor(phase);
+      const walkSeq = ['walk', 'walk2', 'walk3', 'walk4', 'walk2', 'walk3'];
+      pose = walkSeq[idx];
+      const arc = Math.abs(Math.sin((phase / 3) * Math.PI));
+      offsetY = 6 - arc * 7.5;
+      rot = -0.045 - arc * 0.035;
+      sy = 1 + arc * 0.028;
+      sx = 1 - arc * 0.02;
+    } else {
+      // Lively 2-frame breathing idle + 60fps squash-and-stretch arcade rhythm!
+      pose = Math.sin(time * 3.4) > 0.25 ? 'idle2' : 'idle';
+      const breath = Math.sin(time * 5.2);
+      sy = 1 + breath * 0.032;
+      sx = 1 - breath * 0.02;
+      offsetY = 6 - Math.max(0, breath) * 2.5;
     }
 
-    const meta = assets.meta(prefix + pose) || idleMeta;
+    const meta = (assets.meta(prefix + pose) && assets.meta(prefix + pose).img.complete)
+      ? assets.meta(prefix + pose)
+      : idleMeta;
     const drawW = meta.w * scale;
     const drawH = meta.h * scale;
 
-    // Boss sheets naturally face LEFT (-1), so scaleX = -c.facing!
-    const breath = !isLying && c.state === 'idle' ? Math.sin(time * 5) * 0.025 : 0;
+    // Fiery / neon speed afterimage during boss dash or explosive jump!
+    if ((c.attackType === 'boss_dash' || c.attackType === 'boss_jump') && c.state === 'attack') {
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.translate(c.x - c.facing * 26, c.y - c.z + offsetY);
+      ctx.scale(-c.facing * sx, sy);
+      ctx.drawImage(meta.img, -drawW / 2, -drawH, drawW, drawH);
+      ctx.restore();
+    }
 
+    // Boss sheets naturally face LEFT (-1), so scaleX = -c.facing!
     ctx.save();
-    ctx.translate(c.x, c.y - c.z + 6);
-    ctx.scale(-c.facing * (1 - breath * 0.5), 1 + breath);
+    ctx.translate(c.x, c.y - c.z + offsetY);
+    ctx.scale(-c.facing, 1);
+    ctx.translate(offsetX, 0);
+    if (rot !== 0) ctx.rotate(rot);
+    ctx.scale(sx, sy);
 
     if (Lighting) {
       Lighting.drawLitSprite(
@@ -361,7 +447,7 @@
       ctx.fillRect(laneX, c.y - 16, 400, 32);
       ctx.strokeRect(laneX, c.y - 16, 400, 32);
       ctx.fillStyle = '#fff5cf';
-      ctx.font = '900 13px Impact, sans-serif';
+      ctx.font = '900 13px "Lilita One", Impact, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('⚠ ¡ESQUIVA! (SHIFT) ⚠', laneX + 200, c.y + 5);
       ctx.restore();
@@ -926,119 +1012,13 @@
   }
 
   function drawProjectile(ctx, p, time) {
-    ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-
-    if (p.kind === 'bullet') {
-      // Glowing AK tracer bullet fired by Palipa / Felicia Smoke!
-      ctx.translate(p.x, p.y - p.z);
-      ctx.shadowColor = '#ffaa22';
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = '#ffe878';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 14, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.kind === 'mic_wave') {
-      // Profesor Ghibli's glowing sonic mic wave!
-      ctx.translate(p.x, p.y - p.z);
-      ctx.scale(p.vx >= 0 ? 1 : -1, 1);
-      ctx.strokeStyle = '#38d9ff';
-      ctx.shadowColor = '#38d9ff';
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, -0.9, 0.9);
-      ctx.stroke();
-      ctx.strokeStyle = '#53fc18';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(-8, 0, 16, -0.8, 0.8);
-      ctx.stroke();
-    } else if (p.kind === 'thrown_chair') {
-      drawPropShape(ctx, 'chair', p.x, p.y - p.z, time * 10);
-    } else if (p.kind === 'ghibli_orb') {
-      ctx.translate(p.x, p.y - p.z);
-      ctx.shadowColor = '#7cf7a6';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#a8ffcf';
-      ctx.beginPath();
-      ctx.arc(0, 0, 13 + Math.sin(time * 18) * 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.kind === 'spit') {
-      ctx.translate(p.x, p.y - p.z);
-      ctx.scale(p.vx >= 0 ? 1 : -1, 1);
-      ctx.fillStyle = '#d9ff80';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.kind === 'booger') {
-      ctx.translate(p.x, p.y - p.z);
-      ctx.rotate(time * 12);
-      ctx.fillStyle = '#9be82a';
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
-      ctx.arc(7, -4, 7, 0, Math.PI * 2);
-      ctx.arc(-6, 5, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.kind === 'burp') {
-      const alpha = Math.max(0, p.life / p.maxLife);
-      ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y - p.z);
-      ctx.scale(p.facing, 1);
-      const r = 24 + (1 - alpha) * 95;
-      ctx.fillStyle = 'rgba(130, 230, 45, 0.45)';
-      ctx.strokeStyle = '#53fc18';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, r, -0.58, 0.58);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (p.kind === 'fart') {
-      const alpha = Math.min(1, p.life / 0.5) * 0.78;
-      ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y - p.z);
-      const pulse = 1 + Math.sin(time * 10) * 0.08;
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = '#7ed929';
-      ctx.strokeStyle = '#2d5710';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(-18, 4, 24, 0, Math.PI * 2);
-      ctx.arc(16, 6, 22, 0, Math.PI * 2);
-      ctx.arc(0, -14, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#1d3a08';
-      ctx.font = '900 18px Impact, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('☣', 0, 2);
-    } else if (p.kind === 'puke') {
-      const alpha = Math.min(1, p.life / 0.25);
-      ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y - p.z);
-      ctx.scale(p.facing, 1);
-      const len = 240;
-      const wobble = Math.sin(time * 36) * 8;
-      ctx.fillStyle = '#6fe82e';
-      ctx.strokeStyle = '#204d0c';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -8);
-      ctx.quadraticCurveTo(len * 0.5, -24 + wobble, len, -30);
-      ctx.lineTo(len, 30);
-      ctx.quadraticCurveTo(len * 0.5, 24 - wobble, 0, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    // Delegate to the Multi-Layer Procedural VFX Engine for all combos & boss projectiles!
+    if (window.HoboGame.VFX && window.HoboGame.VFX.drawProjectile(ctx, p, time)) {
+      return;
     }
-    ctx.restore();
+    if (p.kind === 'thrown_chair') {
+      drawPropShape(ctx, 'chair', p.x, p.y - p.z, time * 11);
+    }
   }
 
   function drawStarburst(ctx, fx) {
